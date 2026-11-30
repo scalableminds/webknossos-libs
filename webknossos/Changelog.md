@@ -18,10 +18,12 @@ in the _Changed_ sections.
 ### Added
 
 ### Changed
+- MRC files can now be converted without installing the `webknossos[mrcfile]` extra, which no longer installs anything and is kept only so that existing installs naming it still work. [#157](https://github.com/scalableminds/mono/pull/157)
 
 ### Deprecated
 
 ### Fixed
+- `Dataset.from_images` and `add_layer_from_images` can now read `.ozx` archives, MRC files, DM3/DM4 files and common 2D images (png, jpg, …, including directories, glob patterns and zip archives of them) from remote paths such as S3. `webknossos convert-raw` can now read its source from remote paths, too. Before, remote `.ozx` archives were wrongly reported as corrupted. TIFF files on remote paths now keep the path's storage options, e.g. credentials. [#157](https://github.com/scalableminds/mono/pull/157)
 - Fixed that `Layer.delete_mag` deleted the data of another layer, if the mag was added with `add_mag_as_ref` from a layer of the same dataset. Now, only the reference is removed. Renaming such a layer no longer breaks the reference. [#81](https://github.com/scalableminds/mono/pull/81)
 - Fixed that `MagView.rechunk` could silently lose data when the shard shape is changed, the layer's bounding box does not start at a shard border and the executor runs jobs in parallel. [#82](https://github.com/scalableminds/mono/pull/82)
 
