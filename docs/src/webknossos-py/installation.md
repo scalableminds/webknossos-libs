@@ -23,8 +23,8 @@ Downsampling uses numpy implementations of the `median` and `mode` filters by de
 pip install "webknossos[numba]"
 ```
 
-For working with Zeiss CZI microscopy data utilizing the`pylibczirw` package run:
+For working with Zeiss CZI microscopy data utilizing the `pylibczirw` package run:
 
 ```bash
-pip install --extra-index-url https://pypi.scm.io/simple/ "webknossos[czi]"
+pip install "webknossos[czi]"
 ```

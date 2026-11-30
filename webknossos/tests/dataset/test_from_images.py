@@ -700,7 +700,7 @@ def test_optional_reader_extensions_match_supported_file_extensions() -> None:
         cls.__name__: cls for cls in _slice_reader_classes()
     }
     registered.update({cls.__name__: cls for cls in _chunked_image_source_classes()})
-    # The test env installs every extra except czi on Python 3.14, since
+    # The test env installs every extra except czi on Python 3.15+, since
     # pylibCZIrw ships no wheel there.
     unavailable_extras = set(get_unavailable_extensions().values())
     for reader in _OPTIONAL_SLICE_READERS_AND_IMAGE_SOURCES:

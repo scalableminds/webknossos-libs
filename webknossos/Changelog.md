@@ -18,6 +18,7 @@ in the _Changed_ sections.
 ### Added
 
 ### Changed
+- The `czi` extra allows pylibCZIrw 7, so CZI files can now be converted on Python 3.14 as well. [#184](https://github.com/scalableminds/mono/pull/184)
 - MRC files can now be converted without installing the `webknossos[mrcfile]` extra, which no longer installs anything and is kept only so that existing installs naming it still work. [#157](https://github.com/scalableminds/mono/pull/157)
 
 ### Deprecated
