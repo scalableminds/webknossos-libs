@@ -2,6 +2,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
+from importlib.metadata import PackageNotFoundError, version
 from logging import getLogger
 from typing import (
     Any,
@@ -14,6 +15,7 @@ from typing import (
 import numpy as np
 import tensorstore
 import wkw
+from packaging.version import InvalidVersion, Version
 from upath import UPath
 
 from webknossos.dataset._utils.tensorstore_helpers import TS_CONTEXT, _make_kvstore
@@ -34,6 +36,18 @@ from webknossos.geometry import (
 from webknossos.utils import call_with_retries, is_fs_path
 
 logger = getLogger(__name__)
+
+
+def _can_reference_source_data() -> bool:
+    # Older tensorstore versions drop data when referencing C-ordered source
+    # arrays with more than one channel (google/tensorstore#300).
+    try:
+        return Version(version("tensorstore")) >= Version("0.1.87")
+    except (PackageNotFoundError, InvalidVersion):
+        return False
+
+
+_CAN_REFERENCE_SOURCE_DATA = _can_reference_source_data()
 
 
 def _is_power_of_two(num: int) -> bool:
@@ -712,8 +726,19 @@ class TensorStoreArray(BaseArray):
         array = self._array
 
         requested_domain = self._requested_domain(bbox)
+        # Referencing `data` instead of copying it is safe: the write is awaited
+        # before returning, so the caller cannot modify `data` meanwhile, and
+        # TS_CONTEXT has no cache pool that keeps the data afterwards. Revisit
+        # this if a cache pool is added to TS_CONTEXT.
         call_with_retries(
-            lambda: array[requested_domain].write(data).result(),
+            lambda: (
+                array[requested_domain]
+                .write(
+                    data,
+                    can_reference_source_data_indefinitely=_CAN_REFERENCE_SOURCE_DATA,
+                )
+                .result()
+            ),
             description="Writing tensorstore array",
         )
 

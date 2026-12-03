@@ -652,10 +652,26 @@ class View:
         (ideally not larger than a shard) and enlarges that chunk to fit the shard it
         resides in (by reading the entire shard data and writing the passed data ndarray
         into the specified volume). That way, the returned data can be written as a whole
-        shard which is a requirement for compressed writes."""
+        shard which is a requirement for compressed WKW writes. For Zarr and Zarr3,
+        chunks matching the shard grid intersected with the view's bounding box are
+        returned without reading the shard."""
 
         shard_shape = self._array.info.shard_shape
         aligned_bbox = current_mag_bbox.align_with_mag(shard_shape, ceil=True)
+
+        if (
+            self._data_format in (DataFormat.Zarr, DataFormat.Zarr3)
+            and aligned_bbox.intersected_with(
+                self.normalized_bounding_box.in_mag(self._mag)
+            )
+            == current_mag_bbox
+        ):
+            # Tensorstore merges partial shard writes and keeps the existing data
+            # outside of the written region.
+            if current_mag_bbox != aligned_bbox:
+                # Border chunks are cast like a numpy assignment would cast them.
+                data = data.astype(self._array.info.voxel_type, copy=False)
+            return current_mag_bbox, data
 
         if current_mag_bbox != aligned_bbox:
             # The data bbox should either be aligned or match the dataset's bounding box:

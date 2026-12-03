@@ -1,4 +1,5 @@
 import pickle
+from typing import Any
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ from tests.dataset._dataset_helpers import (
 )
 from webknossos.dataset import (
     Dataset,
+    MagView,
 )
 from webknossos.dataset_properties import (
     COLOR_CATEGORY,
@@ -966,3 +968,100 @@ def test_pickle_view() -> None:
 
     # Make sure that the attributes of the MagView (not View) still exist
     assert pickled_mag1.layer is not None
+
+
+def _add_compressed_mag(
+    data_format: DataFormat,
+    output_path: UPath,
+    mag_name: str = "1",
+    compress: bool = True,
+    **layer_kwargs: Any,
+) -> MagView:
+    """Adds a mag with 8^3 chunks and 16^3 shards (8^3 for Zarr, which has no sharding)."""
+    ds_path = prepare_dataset_path(data_format, output_path)
+    layer = Dataset(ds_path, voxel_size=(1, 1, 1)).add_layer(
+        "layer", COLOR_CATEGORY, data_format=data_format, **layer_kwargs
+    )
+    if mag_name != "1":
+        layer.add_mag("1")
+    return layer.add_mag(
+        mag_name,
+        chunk_shape=(8, 8, 8),
+        shard_shape=(8, 8, 8) if data_format == DataFormat.Zarr else (16, 16, 16),
+        compress=compress,
+    )
+
+
+def _reopen(mag: MagView) -> MagView:
+    return Dataset.open(mag.layer.dataset.path).get_layer("layer").get_mag(mag.mag)
+
+
+@pytest.mark.parametrize("data_format,output_path", DATA_FORMATS_AND_OUTPUT_PATHS)
+@pytest.mark.parametrize("mag_name", ["1", "2"])
+def test_view_write_at_unaligned_border_keeps_shard_data(
+    data_format: DataFormat, output_path: UPath, mag_name: str
+) -> None:
+    mag = _add_compressed_mag(
+        data_format,
+        output_path,
+        mag_name=mag_name,
+        dtype=np.uint32,
+        bounding_box=BoundingBox((0, 0, 0), (64, 64, 64)),
+    )
+    shard_size = mag.info.shard_shape.x
+    full_size = mag.bounding_box.in_mag(mag.mag).size
+    expected = rng.integers(1, 2**32, full_size.to_tuple(), dtype=np.uint32)
+    mag.write(expected, absolute_offset=(0, 0, 0))
+
+    # In current mag coordinates: a view whose bbox is not on the shard grid,
+    # and the part of a border shard that lies inside it.
+    mag_factor = mag.mag.to_vec3_int()
+    view_size = Vec3Int(2 * shard_size - 4, shard_size + 2, shard_size - 3)
+    write_topleft = Vec3Int(shard_size, shard_size, 0)
+    write_bbox = BoundingBox(write_topleft, view_size - write_topleft)
+    with pytest.warns(UserWarning, match=".*not aligned with the shard shape.*"):
+        view = mag.get_view(absolute_offset=(0, 0, 0), size=view_size * mag_factor)
+    write_data = rng.integers(1, 2**32, write_bbox.size.to_tuple(), dtype=np.uint32)
+    view.write(write_data, absolute_offset=write_bbox.topleft * mag_factor)
+
+    expected[write_bbox.to_slices()] = write_data
+    np.testing.assert_array_equal(_reopen(mag).read().squeeze(0), expected)
+
+
+@pytest.mark.parametrize("data_format,output_path", DATA_FORMATS_AND_OUTPUT_PATHS)
+@pytest.mark.parametrize("compress", [True, False])
+def test_view_write_does_not_reference_source_buffer(
+    data_format: DataFormat, output_path: UPath, compress: bool
+) -> None:
+    # Multi-channel, C-ordered data: the case that older tensorstore versions get
+    # wrong when referencing the source.
+    mag = _add_compressed_mag(
+        data_format,
+        output_path,
+        compress=compress,
+        num_channels=3,
+        bounding_box=BoundingBox((0, 0, 0), (32, 32, 24)),
+    )
+    # a full shard and a partial shard at the border of the layer
+    for offset, size in [((0, 0, 0), (16, 16, 16)), ((16, 16, 16), (16, 16, 8))]:
+        write_data = rng.integers(1, 256, (3, *size), dtype=np.uint8)
+        expected = write_data.copy()
+        mag.write(write_data, absolute_offset=offset)
+        write_data[:] = 0
+        np.testing.assert_array_equal(
+            _reopen(mag).read(absolute_offset=offset, size=size), expected
+        )
+
+
+@pytest.mark.parametrize("data_format", [DataFormat.Zarr, DataFormat.Zarr3])
+def test_view_write_aligned_rejects_unsafe_dtype(data_format: DataFormat) -> None:
+    mag = _add_compressed_mag(
+        data_format,
+        TESTOUTPUT_DIR,
+        dtype=np.uint32,
+        bounding_box=BoundingBox((0, 0, 0), (16, 16, 16)),
+    )
+    # would wrap to 5 if it were cast to uint32
+    data = np.full((16, 16, 16), 2**32 + 5, dtype=np.int64)
+    with pytest.raises(TypeError):
+        mag.write(data, absolute_offset=(0, 0, 0))
