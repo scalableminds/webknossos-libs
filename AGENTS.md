@@ -8,7 +8,7 @@
 
 ## Pull Requests
 
-* After opening a PR, make sure to add the PR number to added changelog entries, e.g. `[#1518](https://github.com/scalableminds/webknossos/pull/1518)`.
+* Changelog entries go into `<package>/unreleased_changes/<PR>.md` of each changed package, named after the PR: `mono-<number>.md` for a monorepo PR, `<number>.md` for a webknossos-libs PR (see `webknossos/unreleased_changes/README.md`). Create it after opening the PR, in the monorepo with `uv run tools/changelog.py new webknossos-libs/<package>`. Don't add the PR link to the entries, the release appends it.
 * We are using EffVer. Don't add items under "Breaking changes" unless explictly instructed. Put them under "Changed" with the "**Breaking:**" prefix.
 * Use the PR template at `.github/PULL_REQUEST_TEMPLATE.md`.
 * Keep your summaries short and to the point.

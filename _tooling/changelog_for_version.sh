@@ -3,10 +3,10 @@ set -eEuo pipefail
 set +x
 
 if [ $# -eq 0 ]; then
-    VERSION_START="^## Unreleased"
-else
-    VERSION_START="^## \[$1\]"
+    echo "Usage: $0 <version>"
+    exit 1
 fi
+VERSION_START="^## \[$1\]"
 VERSION_END="^## \["
 
 for PKG in $(make list_packages_by_priority); do

@@ -7,19 +7,7 @@ and this project uses `MAJOR.MINOR.PATCH` version numbers as described in the [S
 For upgrade instructions, please check the respective _Breaking Changes_ sections and the entries starting with **Breaking:**
 in the _Changed_ sections.
 
-## Unreleased
-[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.2.0...HEAD)
-
-### Breaking Changes
-
-### Added
-
-### Changed
-
-### Deprecated
-
-### Fixed
-
+Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
 ## [5.2.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.2.0) - 2026-12-01
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.1.0...v5.2.0)
