@@ -1,3 +1,4 @@
+import errno
 import pickle
 import threading
 import time
@@ -84,6 +85,52 @@ def test_call_with_retries_direct_failure(mock_sleep: Mock) -> None:
 
     assert mock_fn.call_count == 1  # Only called once, no retries
     assert mock_sleep.call_count == 0  # Sleep not called since it failed immediately
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        OSError(errno.EIO, "We encountered an internal error. Please try again."),
+        Exception(
+            "An error occurred (InternalError) when calling the PutObject operation"
+        ),
+    ],
+)
+@patch("time.sleep", new=Mock())
+def test_call_with_retries_retries_s3_internal_errors(exception: Exception) -> None:
+    mock_fn = Mock(side_effect=[exception, "success"])
+
+    assert call_with_retries(mock_fn, num_retries=3) == "success"
+    assert mock_fn.call_count == 2
+
+
+@patch("time.sleep", new=Mock())
+def test_call_with_retries_retries_s3_internal_errors_with_any_message() -> None:
+    exception = OSError(errno.EIO, "Could not perform authentication/authorisation")
+    exception.__cause__ = Exception(
+        "An error occurred (InternalError) when calling the PutObject operation: "
+        "Could not perform authentication/authorisation"
+    )
+    mock_fn = Mock(side_effect=[exception, "success"])
+
+    assert call_with_retries(mock_fn, num_retries=3) == "success"
+    assert mock_fn.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        PermissionError(errno.EACCES, "Access Denied"),
+        ValueError("Internal error while decoding the chunk"),
+    ],
+)
+@patch("time.sleep", new=Mock())
+def test_call_with_retries_does_not_retry_other_errors(exception: Exception) -> None:
+    mock_fn = Mock(side_effect=[exception])
+
+    with pytest.raises(type(exception)):
+        call_with_retries(mock_fn, num_retries=3)
+    assert mock_fn.call_count == 1
 
 
 def test_cheap_resolve_normalizes_relative_and_dots(tmp_upath: UPath) -> None:

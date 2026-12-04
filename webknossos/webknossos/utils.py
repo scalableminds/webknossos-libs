@@ -49,12 +49,15 @@ ReturnType = TypeVar("ReturnType")
 
 
 def _is_exception_retryable(exception: Exception) -> bool:
-    exception_str_lower = str(exception).lower()
+    # The cause may name the S3 error (e.g. InternalError) that the message lacks.
+    exception_str_lower = f"{exception} {exception.__cause__ or ''}".lower()
     if (
         "too many requests" in exception_str_lower
         or "gateway" in exception_str_lower
         or "unavailable" in exception_str_lower
         or "unknown error" in exception_str_lower
+        or "internalerror" in exception_str_lower
+        or "we encountered an internal error" in exception_str_lower
     ):
         return True
     return False
