@@ -7,3 +7,6 @@ This example [accesses a dataset on webKnososs](../../api/webknossos/dataset/rem
 webknossos/examples/download_tiff_stack.py
 --8<--
 ```
+
+!!! tip "Accessing data directly instead of downloading it"
+    To work with the data of a remote dataset directly instead of downloading it first, read it in 3D blocks that are aligned to the dataset's chunks and shards. [Download Image Data in Blocks](download_in_blocks.md) shows how to do this efficiently.

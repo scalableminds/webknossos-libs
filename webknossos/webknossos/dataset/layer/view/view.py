@@ -1260,8 +1260,8 @@ class View:
         large datasets slice by slice.
 
         Args:
-            buffer_size (int): Number of slices to buffer in memory at once.
-                Defaults to the size of the shard in the `dimension`.
+            buffer_size (int): Number of slices to read per request and to buffer
+                in memory at once. Defaults to the chunk size in the `dimension`.
             dimension (str | int): Axis along which to read slices (0=x, 1=y, 2=z).
                 Defaults to "z".
             relative_bounding_box (NDBoundingBox | None): Bounding box in mag1 coordinates,
@@ -1293,7 +1293,7 @@ class View:
             ```
 
         Note:
-            - Larger buffer sizes improve performance but use more memory
+            - Larger buffer sizes reduce the number of requests but use more memory
             - Choose dimension based on your data access pattern
             - Only one positioning parameter should be specified
             - The reader can be used as an iterator
@@ -1303,7 +1303,7 @@ class View:
 
         dimension = _parse_dimension(dimension)
         if buffer_size is None:
-            buffer_size = self.info.shard_shape.get(dimension)
+            buffer_size = self.info.chunk_shape.get(dimension)
 
         return BufferedSliceReader(
             view=self,

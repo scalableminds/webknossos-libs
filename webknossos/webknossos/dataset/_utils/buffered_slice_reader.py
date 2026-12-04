@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ...geometry import Z_AXIS, NDBoundingBox
+from ...geometry import Z_AXIS, NDBoundingBox, Vec3Int
 from .buffered_slice_writer import _parse_dimension
 
 if TYPE_CHECKING:
@@ -53,7 +53,15 @@ class BufferedSliceReader:
             self.dimension, self.buffer_size
         )
 
-        for chunk_bbox in self.bbox_current_mag.chunk(chunk_shape):
+        # If our buffer size is a multiple of the storage chunk size, we want to
+        # align reads with chunk boundaries. If the buffer size is not a multiple
+        # of the storage chunk size, this should not do any harm.
+        chunk_border_alignments = Vec3Int.ones().with_replaced(
+            self.dimension, self.buffer_size
+        )
+        for chunk_bbox in self.bbox_current_mag.chunk(
+            chunk_shape, chunk_border_alignments
+        ):
             if self.use_logging:
                 logger.info(f"({getpid()}) Reading data from bbox {chunk_bbox}.")
             data = self.view.read(

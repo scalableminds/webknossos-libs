@@ -143,6 +143,34 @@ def test_buffered_slice_reader_along_different_axis(tmp_upath: UPath) -> None:
                 np.testing.assert_equal(slice_data_b, original_slice)
 
 
+def test_buffered_slice_reader_unaligned_start(tmp_upath: UPath) -> None:
+    test_cube = (np.random.random((1, 13, 14, 15)) * 100).astype(np.uint8)
+    cube_size_without_channel = Vec3Int(test_cube.shape[1:])
+    # No axis starts at a multiple of the buffer size.
+    offset = Vec3Int(7, 3, 11)
+
+    for dim in XYZ_AXES:
+        ds = Dataset(
+            tmp_upath / f"buffered_slice_reader_unaligned_{dim}", voxel_size=(1, 1, 1)
+        )
+        layer = ds.add_layer(
+            "color",
+            COLOR_CATEGORY,
+            bounding_box=BoundingBox(offset, cube_size_without_channel),
+        )
+        mag_view = layer.add_mag(1, shard_shape=(1024, 1024, 32))
+        mag_view.write(test_cube, absolute_offset=offset, allow_unaligned=True)
+
+        with mag_view.get_buffered_slice_reader(buffer_size=5, dimension=dim) as reader:
+            slices = list(reader)
+
+        assert len(slices) == cube_size_without_channel[dim]
+        for i, slice_data in enumerate(slices):
+            np.testing.assert_equal(
+                slice_data, np.take(test_cube, i, axis=1 + XYZ_AXES.index(dim))
+            )
+
+
 def test_basic_buffered_slice_writer(tmp_upath: UPath) -> None:
     # Allocate some data (~ 8 MB)
     shape = (512, 512, 32)

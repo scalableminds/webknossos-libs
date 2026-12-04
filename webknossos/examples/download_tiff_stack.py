@@ -12,10 +12,13 @@ def main() -> None:
         DATASET_NAME,
         organization_id="scalable_minds",
         webknossos_url="https://webknossos.org",
+        # Usually much faster for downloads than ZARR_STREAMING
+        access_mode=wk.RemoteAccessMode.PROXY_PATH,
     )
     mag_view = dataset.get_layer(LAYER_NAME).get_mag(MAG)
 
     z = mag_view.bounding_box.topleft.z
+    # Reads a block of slices per request
     with mag_view.get_buffered_slice_reader() as reader:
         for slice_data in reader:
             slice_data = slice_data[0]  # First channel only
