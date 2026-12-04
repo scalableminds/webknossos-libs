@@ -24,7 +24,7 @@ theme:
       toggle:
         icon: material/toggle-switch-off-outline
         name: Switch to dark mode
-      
+
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: custom
@@ -50,15 +50,15 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/scalableminds/webknossos
-    - icon: fontawesome/brands/bluesky 
+    - icon: fontawesome/brands/bluesky
       link: https://bsky.app/profile/webknossos.org
-    - icon: fontawesome/brands/x-twitter 
+    - icon: fontawesome/brands/x-twitter
       link: https://x.com/webknossos
-    - icon: fontawesome/brands/mastodon 
+    - icon: fontawesome/brands/mastodon
       link: https://mstdn.science/@webknossos
-    - icon: fontawesome/brands/youtube 
+    - icon: fontawesome/brands/youtube
       link: https://www.youtube.com/@webknossos
-    - icon: fontawesome/brands/medium 
+    - icon: fontawesome/brands/medium
       link: https://medium.com/webknossos
   generator: false
 
@@ -91,38 +91,38 @@ plugins:
       default_handler: python
       custom_templates: templates
       handlers:
-            typescript:
-                # Runs `typedoc` (see typedoc.json and package.json) to
-                # collect the frontend API of the webknossos repository.
-                options:
-                    heading_level: 2
-                    show_symbol_type_heading: true
-                    show_symbol_type_toc: true
-            python:
-                options:
-                    show_source: false
-                    docstring_style: google
-                    docstring_section_style: list
-                    heading_level: 1
-                    inherited_members: true
-                    merge_init_into_class: true
-                    parameter_headings: false
-                    preload_modules: [webknossos]
-                    separate_signature: true
-                    show_root_heading: true
-                    show_root_full_path: true
-                    show_signature_annotations: true
-                    show_symbol_type_heading: true
-                    show_symbol_type_toc: true
-                    show_if_no_docstring: true
-                    signature_crossrefs: true
-                    unwrap_annotated: true
-                    line_length: 60
-                    filters:
-                        - "!^_" # ignore class members with leading underscore
-                        - "!^__" # ignore (private) class members with leading double underscore
-                        - "!RE$" # ignore REGEX variables ending with ...RE
-                        - "!logger" # ignore class-level loggers
+        typescript:
+          # Runs `typedoc` (see typedoc.json and package.json) to
+          # collect the frontend API of the webknossos repository.
+          options:
+            heading_level: 2
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+        python:
+          options:
+            show_source: false
+            docstring_style: google
+            docstring_section_style: list
+            heading_level: 1
+            inherited_members: true
+            merge_init_into_class: true
+            parameter_headings: false
+            preload_modules: [webknossos]
+            separate_signature: true
+            show_root_heading: true
+            show_root_full_path: true
+            show_signature_annotations: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_if_no_docstring: true
+            signature_crossrefs: true
+            unwrap_annotated: true
+            line_length: 60
+            filters:
+              - "!^_" # ignore class members with leading underscore
+              - "!^__" # ignore (private) class members with leading double underscore
+              - "!RE$" # ignore REGEX variables ending with ...RE
+              - "!logger" # ignore class-level loggers
 
 markdown_extensions:
   - admonition
@@ -145,223 +145,210 @@ markdown_extensions:
   - pymdownx.blocks.caption
   - toc:
       title: ON THIS PAGE
-      permalink: true  
+      permalink: true
 
 nav:
   - WEBKNOSSOS:
-    - webknossos/index.md
-    - webknossos/getting_started.md
-    - Guides:
-      - Dashboard:
-        - webknossos/dashboard/index.md
-        - Datasets: webknossos/dashboard/datasets.md
-        - Annotations: webknossos/dashboard/annotations.md
-        - Tasks: webknossos/dashboard/tasks.md
-        - Featured Publications: webknossos/dashboard/featured_publications.md
-      - User Interface:
-        - webknossos/ui/index.md
-        - Toolbar: webknossos/ui/toolbar.md
-        - Layers and Settings: webknossos/ui/layers.md
-        - Object Info and Lists: webknossos/ui/object_info.md
-        - Status Bar: webknossos/ui/status_bar.md
-        - Context Menu: webknossos/ui/context_menu.md
-        - Keyboard Shortcuts: webknossos/ui/keyboard_shortcuts.md
-      - Volume Annotations:
-        - webknossos/volume_annotation/index.md
-        - Tools: webknossos/volume_annotation/tools.md
-        - Segments List: webknossos/volume_annotation/segments_list.md
-        - Segments Statistics: webknossos/volume_annotation/segments_statistics.md
-        - Import and Export Volume Annotations: webknossos/volume_annotation/import_export.md
-        - Pen Tablets, iPads, Wacom: webknossos/volume_annotation/pen_tablets.md
-      - Skeleton Annotations:
-        - webknossos/skeleton_annotation/index.md
-        - Tools: webknossos/skeleton_annotation/tools.md
-        - Skeleton Trees List: webknossos/skeleton_annotation/trees_list.md
-        - Skeleton Operations: webknossos/skeleton_annotation/operations.md
-        - Comments: webknossos/skeleton_annotation/comments.md
-        - Import and Export Skeleton Annotations: webknossos/skeleton_annotation/import_export.md
-        - Annotation Modes: webknossos/skeleton_annotation/modes.md
-      - Mesh Visualization:
-        - webknossos/meshes/index.md
-        - Loading Meshes: webknossos/meshes/loading_meshes.md
-        - Working with Meshes: webknossos/meshes/working_with_meshes.md
-      - Data Sources and Import/Export:
-        - webknossos/data/index.md
-        - Data Sources:
-          - webknossos/data/image_stacks.md
-          - webknossos/data/zarr.md
-          - webknossos/data/wkw.md
-          - webknossos/data/n5.md
-          - webknossos/data/neuroglancer_precomputed.md
-        - Import Through UI: webknossos/data/upload_ui.md
-        - Import Through Python: webknossos/data/upload_python.md
-        - Streaming from Cloud Storage: webknossos/data/streaming.md
-        - Export Through UI : webknossos/data/export_ui.md
-        - Export Through Python: webknossos/data/export_python.md
-        - Export as Zarr Stream: webknossos/data/zarr_stream.md
-      - Datasets:
-        - webknossos/datasets/index.md
-        - Dataset Organization and Folders: webknossos/datasets/organization.md
-        - Dataset Settings: webknossos/datasets/settings.md
-        - Composing Datasets: webknossos/datasets/composing.md
-        - Using external data storage: webknossos/datasets/external_storage.md
-      - Users and Permissions:
-        - webknossos/users/index.md
-        - Organizations: webknossos/users/organizations.md
-        - Teams: webknossos/users/teams.md
-        - Access rights/roles: webknossos/users/access_rights.md
-        - Users: webknossos/users/new_users.md
-        - Account & Password: webknossos/users/password.md
-      - Tasks & Projects:
-        - webknossos/tasks_projects/index.md
-        - Concepts: webknossos/tasks_projects/concepts.md
-        - Tasks: webknossos/tasks_projects/tasks.md
-        - Projects: webknossos/tasks_projects/projects.md
-        - Scripts: webknossos/tasks_projects/scripts.md
-      - Collaboration and sharing:
-        - webknossos/sharing/index.md
-        - Annotation Sharing: webknossos/sharing/annotation_sharing.md
-        - Dataset Sharing: webknossos/sharing/dataset_sharing.md
-      - AI Automations and Jobs:
-        - webknossos/automation/index.md
-        - AI Segmentations: webknossos/automation/ai_segmentation.md
-        - AI Model Training: webknossos/automation/ai_training.md
-        - Alignment: webknossos/automation/alignment.md
-        - Animations: webknossos/automation/animations.md
-        - Jobs: webknossos/automation/jobs.md
-      - Proofreading:
-        - webknossos/proofreading/index.md
-        - Segmentation mappings: webknossos/proofreading/segmentation_mappings.md
-        - Proofreading Tool: webknossos/proofreading/proofreading_tool.md
-        - Merger-mode: webknossos/proofreading/merger_mode.md
-        - Split Segments Toolkit: webknossos/proofreading/split_segments_toolkit.md
-      - Synapse and Connectome Viewer: webknossos/connectome_viewer.md
-      - Open source version:
-        - Installation: webknossos/open_source/installation.md
-        - Dataset Handling: webknossos/open_source/dataset_handling.md
-    - Tutorials:
-      - Volume Annotation: webknossos/tutorials/volume_annotation.md
-      - Data Sharing: webknossos/tutorials/data_sharing.md
-      - Automation: webknossos/tutorials/automation.md
-      - AI Training Data Annotation: webknossos/tutorials/trainingdata_annotation.md
-      - Today I Learned: webknossos/today_i_learned.md
-    - Reference:
-      - Frontend Scripting API:
-        - frontend-api/index.md
-        - api.tracing: frontend-api/tracing.md
-        - api.data: frontend-api/data.md
-        - api.user: frontend-api/user.md
-        - api.utils: frontend-api/utils.md
-      - Changelog: webknossos/CHANGELOG.released.md
-      - Migration Guide: webknossos/MIGRATIONS.released.md
+      - webknossos/index.md
+      - webknossos/getting_started.md
+      - Guides:
+          - User Interface:
+              - webknossos/ui/index.md
+              - Dashboard: webknossos/dashboard/index.md
+              - Toolbar: webknossos/ui/toolbar.md
+              - Layers and Settings: webknossos/ui/layers.md
+              - Object Info and Lists: webknossos/ui/object_info.md
+              - Context Menu: webknossos/ui/context_menu.md
+              - Keyboard Shortcuts: webknossos/ui/keyboard_shortcuts.md
+          - Volume Annotations:
+              - webknossos/volume_annotation/index.md
+              - Tools: webknossos/volume_annotation/tools.md
+              - Segments List: webknossos/volume_annotation/segments_list.md
+              - Import and Export Volume Annotations: webknossos/volume_annotation/import_export.md
+              - Pen Tablets, iPads, Wacom: webknossos/volume_annotation/pen_tablets.md
+          - Skeleton Annotations:
+              - webknossos/skeleton_annotation/index.md
+              - Tools and Operations: webknossos/skeleton_annotation/tools.md
+              - Skeleton Trees List: webknossos/skeleton_annotation/trees_list.md
+              - Import and Export Skeleton Annotations: webknossos/skeleton_annotation/import_export.md
+              - View Modes: webknossos/skeleton_annotation/modes.md
+          - Mesh Visualization:
+              - webknossos/meshes/index.md
+              - Loading Meshes: webknossos/meshes/loading_meshes.md
+              - Working with Meshes: webknossos/meshes/working_with_meshes.md
+          - Data Sources and Import/Export:
+              - webknossos/data/index.md
+              - Concepts: webknossos/data/concepts.md
+              - Data Sources:
+                  - webknossos/data/image_stacks.md
+                  - webknossos/data/zarr.md
+                  - webknossos/data/wkw.md
+                  - webknossos/data/n5.md
+                  - webknossos/data/neuroglancer_precomputed.md
+              - Uploading Datasets: webknossos/data/upload_ui.md
+              - Streaming from Cloud Storage: webknossos/data/streaming.md
+              - Exporting Data: webknossos/data/export_ui.md
+              - NML File Format: webknossos/data/nml.md
+          - Datasets:
+              - webknossos/datasets/index.md
+              - Dataset Organization and Folders: webknossos/datasets/organization.md
+              - Dataset Settings: webknossos/datasets/settings.md
+              - Composing Datasets: webknossos/datasets/composing.md
+              - Registering Layers: webknossos/datasets/registering_layers.md
+          - Users and Permissions:
+              - webknossos/users/index.md
+              - Organizations: webknossos/users/organizations.md
+              - Teams: webknossos/users/teams.md
+              - Access rights/roles: webknossos/users/access_rights.md
+              - Users: webknossos/users/new_users.md
+              - Account & Password: webknossos/users/password.md
+          - Tasks & Projects:
+              - webknossos/tasks_projects/index.md
+              - Tasks: webknossos/tasks_projects/tasks.md
+              - Projects: webknossos/tasks_projects/projects.md
+              - Scripts: webknossos/tasks_projects/scripts.md
+          - Collaboration and sharing:
+              - webknossos/sharing/index.md
+              - Annotation Sharing: webknossos/sharing/annotation_sharing.md
+              - Dataset Sharing: webknossos/sharing/dataset_sharing.md
+          - AI Automations and Jobs:
+              - webknossos/automation/index.md
+              - AI Segmentations: webknossos/automation/ai_segmentation.md
+              - AI Model Training: webknossos/automation/ai_training.md
+              - Choosing Magnifications and Bounding Boxes: webknossos/automation/choosing_mags_and_bboxes.md
+              - Alignment: webknossos/automation/alignment.md
+              - Animations: webknossos/automation/animations.md
+              - Jobs: webknossos/automation/jobs.md
+          - Proofreading:
+              - webknossos/proofreading/index.md
+              - Segmentation mappings: webknossos/proofreading/segmentation_mappings.md
+              - Proofreading Tool: webknossos/proofreading/proofreading_tool.md
+              - Merger-mode: webknossos/proofreading/merger_mode.md
+              - Split Segments Toolkit: webknossos/proofreading/split_segments_toolkit.md
+          - Synapse and Connectome Viewer: webknossos/connectome_viewer.md
+          - Self-Hosting: webknossos/open_source/installation.md
+      - Tutorials:
+          - Volume Annotation: webknossos/tutorials/volume_annotation.md
+          - Data Sharing: webknossos/tutorials/data_sharing.md
+          - Automation: webknossos/tutorials/automation.md
+          - AI Training Data Annotation: webknossos/tutorials/trainingdata_annotation.md
+          - Today I Learned: webknossos/today_i_learned.md
+      - Reference:
+          - Frontend Scripting API:
+              - frontend-api/index.md
+              - api.tracing: frontend-api/tracing.md
+              - api.data: frontend-api/data.md
+              - api.user: frontend-api/user.md
+              - api.utils: frontend-api/utils.md
+          - Changelog: webknossos/CHANGELOG.released.md
+          - Migration Guide: webknossos/MIGRATIONS.released.md
   - Python Library:
-    - webknossos-py/index.md
-    - webknossos-py/installation.md
-    - Usage Examples:
-      - Dataset Examples:
-        - webknossos-py/examples/dataset_usage.md
-        - webknossos-py/examples/upload_tiff_stack.md
-        - webknossos-py/examples/upload_image_data.md
-        - webknossos-py/examples/create_dataset_from_images.md
-        - webknossos-py/examples/image_stack_to_dataset.md
-        - webknossos-py/examples/download_image_data.md
-        - webknossos-py/examples/download_tiff_stack.md
-        - webknossos-py/examples/download_in_blocks.md
-        - webknossos-py/examples/remote_datasets.md
-        - webknossos-py/examples/convert_4d_tiff.md
-        - webknossos-py/examples/accessing_metadata.md
-        - webknossos-py/examples/explore_and_add_remote.md
-        - webknossos-py/examples/upload_to_webknossos.md
-      - Annotation Examples:
-        - webknossos-py/examples/apply_merger_mode.md
-        - webknossos-py/examples/learned_segmenter.md
-        - webknossos-py/examples/skeleton_synapse_candidates.md
-        - webknossos-py/examples/calculate_segment_sizes.md
-        - webknossos-py/examples/download_segments.md
-        - webknossos-py/examples/load_annotation_from_file.md
-        - webknossos-py/examples/skeleton_path_length.md
-        - webknossos-py/examples/upsample_skeleton.md
-        - webknossos-py/examples/merge_nmls.md
-      - Administration Examples:
-        - webknossos-py/examples/teams_and_users.md
-        - webknossos-py/examples/user_times.md
-        - webknossos-py/examples/annotation_project_administration.md
-    - API Reference:
-      - Overview: api/webknossos.md
-      - Geometry:
-        - BoundingBox: api/webknossos/geometry/bounding_box.md
-        - NDBoundingBox: api/webknossos/geometry/nd_bounding_box.md
-        - NormalizedBoundingBox: api/webknossos/geometry/normalized_bounding_box.md
-        - Mag: api/webknossos/geometry/mag.md
-        - Vec3Int: api/webknossos/geometry/vec3_int.md
-        - Vec3Float: api/webknossos/geometry/vec3_float.md
-        - VecInt: api/webknossos/geometry/vec_int.md
-      - Dataset:
-        - Dataset: api/webknossos/dataset/dataset.md
-        - Layer: api/webknossos/dataset/layer/layer.md
-        - SegmentationLayer: api/webknossos/dataset/layer/segmentation_layer/segmentation_layer.md
-        - Attachment: api/webknossos/dataset/layer/segmentation_layer/attachments/attachment.md
-        - Attachments: api/webknossos/dataset/layer/segmentation_layer/attachments/attachments.md
-        - LayerExport: api/webknossos/dataset/layer/export.md
-        - MagView: api/webknossos/dataset/layer/view/mag_view.md
-        - View: api/webknossos/dataset/layer/view/view.md
-        - RemoteDataset: api/webknossos/dataset/remote_dataset.md
-        - RemoteDatasetRegistry: api/webknossos/dataset/remote_dataset_registry.md
-        - RemoteLayer: api/webknossos/dataset/layer/remote_layer.md
-        - RemoteSegmentationLayer: api/webknossos/dataset/layer/segmentation_layer/remote_segmentation_layer.md
-        - RemoteFolder: api/webknossos/dataset/remote_folder.md
-        - TransferMode: api/webknossos/dataset/transfer_mode.md
-        - SamplingModes: api/webknossos/dataset/sampling_modes.md
-        - DataFormat: api/webknossos/dataset_properties/data_format.md
-        - LengthUnit: api/webknossos/dataset_properties/length_unit.md
-        - CoordinateTransformation: api/webknossos/dataset_properties/coordinate_transformations.md
-        - LayerToLink: api/webknossos/dataset/layer/layer_to_link.md
-      - Annotation:
-        - Annotation: api/webknossos/annotation/annotation.md
-        - AnnotationInfo: api/webknossos/annotation/annotation_info.md
-        - SegmentGroup: api/webknossos/annotation/segment_group.md
-      - Skeleton:
-        - Skeleton: api/webknossos/skeleton/skeleton.md
-        - Group: api/webknossos/skeleton/group.md
-        - Tree: api/webknossos/skeleton/tree.md
-        - Node: api/webknossos/skeleton/node.md
-      - Authentication & Server Context: api/webknossos/client/context.md
-      - Administration:
-        - User: api/webknossos/administration/user.md
-        - Team: api/webknossos/administration/team.md
-        - Project: api/webknossos/administration/project.md
-        - Task: api/webknossos/administration/task.md
-      - LLMs.txt: https://docs.webknossos.org/llms.txt" target="_blank
-    - CLI Reference:
-      - Overview: cli/index.md
-      - Install and Run: cli/install.md
-      - Environment Variables: cli/environment_variables.md
-      - Distribution Strategies: cli/distribution_strategies.md
-      - CLI Commands:
-        - Convert Images: cli/convert.md
-        - Compress: cli/compress.md
-        - Copy Datasets: cli/copy.md
-        - Download: cli/download.md
-        - Upload: cli/upload.md
-        - Downsample: cli/downsample.md
-        - Upsample: cli/upsample.md
-        - Export as Tiff: cli/export-as-tiff.md
-        - Merge Fallback: cli/merge-fallback.md
-    - Version Changelog:
-      - webknossos-py/stability_policy.md
-      - webknossos-py/changelog.md
-    - Community:
-      - webknossos-py/CONTRIBUTING.md
-      - GitHub: https://github.com/scalableminds/webknossos-libs/tree/master/webknossos" target="_blank
-    - Specifications:
-      - Datasource Properties: webknossos-py/spec/datasource_properties.md
-      - Agglomerate Attachment: webknossos-py/spec/agglomerate_attachment.md
+      - webknossos-py/index.md
+      - webknossos-py/installation.md
+      - Usage Examples:
+          - Dataset Examples:
+              - webknossos-py/examples/dataset_usage.md
+              - webknossos-py/examples/upload_tiff_stack.md
+              - webknossos-py/examples/upload_image_data.md
+              - webknossos-py/examples/create_dataset_from_images.md
+              - webknossos-py/examples/image_stack_to_dataset.md
+              - webknossos-py/examples/download_image_data.md
+              - webknossos-py/examples/download_tiff_stack.md
+              - webknossos-py/examples/download_in_blocks.md
+              - webknossos-py/examples/remote_datasets.md
+              - webknossos-py/examples/convert_4d_tiff.md
+              - webknossos-py/examples/accessing_metadata.md
+              - webknossos-py/examples/explore_and_add_remote.md
+              - webknossos-py/examples/upload_to_webknossos.md
+          - Annotation Examples:
+              - webknossos-py/examples/apply_merger_mode.md
+              - webknossos-py/examples/learned_segmenter.md
+              - webknossos-py/examples/skeleton_synapse_candidates.md
+              - webknossos-py/examples/calculate_segment_sizes.md
+              - webknossos-py/examples/download_segments.md
+              - webknossos-py/examples/load_annotation_from_file.md
+              - webknossos-py/examples/skeleton_path_length.md
+              - webknossos-py/examples/upsample_skeleton.md
+              - webknossos-py/examples/merge_nmls.md
+          - Administration Examples:
+              - webknossos-py/examples/teams_and_users.md
+              - webknossos-py/examples/user_times.md
+              - webknossos-py/examples/annotation_project_administration.md
+      - API Reference:
+          - Overview: api/webknossos.md
+          - Geometry:
+              - BoundingBox: api/webknossos/geometry/bounding_box.md
+              - NDBoundingBox: api/webknossos/geometry/nd_bounding_box.md
+              - NormalizedBoundingBox: api/webknossos/geometry/normalized_bounding_box.md
+              - Mag: api/webknossos/geometry/mag.md
+              - Vec3Int: api/webknossos/geometry/vec3_int.md
+              - Vec3Float: api/webknossos/geometry/vec3_float.md
+              - VecInt: api/webknossos/geometry/vec_int.md
+          - Dataset:
+              - Dataset: api/webknossos/dataset/dataset.md
+              - Layer: api/webknossos/dataset/layer/layer.md
+              - SegmentationLayer: api/webknossos/dataset/layer/segmentation_layer/segmentation_layer.md
+              - Attachment: api/webknossos/dataset/layer/segmentation_layer/attachments/attachment.md
+              - Attachments: api/webknossos/dataset/layer/segmentation_layer/attachments/attachments.md
+              - LayerExport: api/webknossos/dataset/layer/export.md
+              - MagView: api/webknossos/dataset/layer/view/mag_view.md
+              - View: api/webknossos/dataset/layer/view/view.md
+              - RemoteDataset: api/webknossos/dataset/remote_dataset.md
+              - RemoteDatasetRegistry: api/webknossos/dataset/remote_dataset_registry.md
+              - RemoteLayer: api/webknossos/dataset/layer/remote_layer.md
+              - RemoteSegmentationLayer: api/webknossos/dataset/layer/segmentation_layer/remote_segmentation_layer.md
+              - RemoteFolder: api/webknossos/dataset/remote_folder.md
+              - TransferMode: api/webknossos/dataset/transfer_mode.md
+              - SamplingModes: api/webknossos/dataset/sampling_modes.md
+              - DataFormat: api/webknossos/dataset_properties/data_format.md
+              - LengthUnit: api/webknossos/dataset_properties/length_unit.md
+              - CoordinateTransformation: api/webknossos/dataset_properties/coordinate_transformations.md
+              - LayerToLink: api/webknossos/dataset/layer/layer_to_link.md
+          - Annotation:
+              - Annotation: api/webknossos/annotation/annotation.md
+              - AnnotationInfo: api/webknossos/annotation/annotation_info.md
+              - SegmentGroup: api/webknossos/annotation/segment_group.md
+          - Skeleton:
+              - Skeleton: api/webknossos/skeleton/skeleton.md
+              - Group: api/webknossos/skeleton/group.md
+              - Tree: api/webknossos/skeleton/tree.md
+              - Node: api/webknossos/skeleton/node.md
+          - Authentication & Server Context: api/webknossos/client/context.md
+          - Administration:
+              - User: api/webknossos/administration/user.md
+              - Team: api/webknossos/administration/team.md
+              - Project: api/webknossos/administration/project.md
+              - Task: api/webknossos/administration/task.md
+          - LLMs.txt: https://docs.webknossos.org/llms.txt" target="_blank
+      - CLI Reference:
+          - Overview: cli/index.md
+          - Install and Run: cli/install.md
+          - Environment Variables: cli/environment_variables.md
+          - Distribution Strategies: cli/distribution_strategies.md
+          - CLI Commands:
+              - Convert Images: cli/convert.md
+              - Compress: cli/compress.md
+              - Copy Datasets: cli/copy.md
+              - Download: cli/download.md
+              - Upload: cli/upload.md
+              - Downsample: cli/downsample.md
+              - Upsample: cli/upsample.md
+              - Export as Tiff: cli/export-as-tiff.md
+              - Merge Fallback: cli/merge-fallback.md
+      - Version Changelog:
+          - webknossos-py/stability_policy.md
+          - webknossos-py/changelog.md
+      - Community:
+          - webknossos-py/CONTRIBUTING.md
+          - GitHub: https://github.com/scalableminds/webknossos-libs/tree/master/webknossos" target="_blank
+      - Specifications:
+          - Datasource Properties: webknossos-py/spec/datasource_properties.md
+          - Agglomerate Attachment: webknossos-py/spec/agglomerate_attachment.md
   - Community:
-    - webknossos/faq.md
-    - Terminology: webknossos/terminology.md
-    - webknossos/publications.md
-    - webknossos-py/CODE_OF_CONDUCT.md
-    - Community Support: https://forum.image.sc/tag/webknossos" target="_blank
-    - Email Support: mailto:hello@webknossos.org
-    - Commercial Support: https://scalableminds.com" target="_blank
-
+      - webknossos/faq.md
+      - Terminology: webknossos/terminology.md
+      - webknossos/publications.md
+      - webknossos-py/CODE_OF_CONDUCT.md
+      - Community Support: https://forum.image.sc/tag/webknossos" target="_blank
+      - Email Support: mailto:hello@webknossos.org
+      - Commercial Support: https://scalableminds.com" target="_blank

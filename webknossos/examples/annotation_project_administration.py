@@ -3,7 +3,7 @@ from webknossos import AnnotationState, Project, Task
 
 def main() -> None:
     # Assume running annotation project with previously created tasks.
-    # Compare WEBKNOSSOS documentation at https://docs.webknossos.org/webknossos/tasks.html
+    # Compare WEBKNOSSOS documentation at https://docs.webknossos.org/webknossos/tasks_projects/index.html
 
     # Fetch statistics about how many annotation tasks have been completed yet.
     sample_project = Project.get_by_name("sampleProject")
