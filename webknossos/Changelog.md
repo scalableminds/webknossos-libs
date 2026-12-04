@@ -12,6 +12,22 @@ in the _Changed_ sections.
 
 Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
+## [5.3.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.0) - 2026-12-04
+[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.2.0...v5.3.0)
+
+### Added
+- Added the example "Download Image Data in Blocks", which shows how to download data faster by reading blocks that are aligned to the dataset's chunks and shards. It also recommends the `PROXY_PATH` access mode for downloads. The download examples link to it. [1e240df](https://github.com/scalableminds/webknossos-libs/commit/1e240dfd20622772425029e8b0ac20b04763e36a) ([mono#231](https://github.com/scalableminds/mono/pull/231))
+
+### Changed
+- Writing to a Zarr or Zarr3 layer at the border of its bounding box no longer reads and rewrites the whole shard, if the write covers the part of the shard that lies inside the bounding box. For a 1024×512×512 uint32 write into a 1024³ shard, peak memory drops from +8.1 GiB to +1.05 GiB (+0.04 GiB with tensorstore 0.1.87 or newer, see below). Compressed WKW layers still rewrite the whole file. [6688c16](https://github.com/scalableminds/webknossos-libs/commit/6688c16eed2c1c55ba2ec38f9467e406e20a5a19) ([mono#203](https://github.com/scalableminds/mono/pull/203))
+- With tensorstore 0.1.87 or newer, writing to Zarr and Zarr3 layers no longer copies the data that is passed in. Writing a full 1024³ uint32 shard now needs +0.13 GiB instead of +4.15 GiB of peak memory, and a 1024×512×512 write at the border +0.04 GiB. [6688c16](https://github.com/scalableminds/webknossos-libs/commit/6688c16eed2c1c55ba2ec38f9467e406e20a5a19) ([mono#203](https://github.com/scalableminds/mono/pull/203))
+- tensorstore is no longer pinned to 0.1.76 on Windows, so Windows installations get the same memory savings. [6688c16](https://github.com/scalableminds/webknossos-libs/commit/6688c16eed2c1c55ba2ec38f9467e406e20a5a19) ([mono#203](https://github.com/scalableminds/mono/pull/203))
+- `View.get_buffered_slice_reader()` now reads as many slices per request as a chunk is deep (instead of a shard) by default, which reduces memory use. It also applies to `layer.export().as_tiff_stack()`. [1e240df](https://github.com/scalableminds/webknossos-libs/commit/1e240dfd20622772425029e8b0ac20b04763e36a) ([mono#231](https://github.com/scalableminds/mono/pull/231))
+
+### Fixed
+- `call_with_retries` now retries S3 `InternalError`s (HTTP 500), which object storages return during outages, whatever their message (e.g. "We encountered an internal error. Please try again."). It also checks the cause of an exception for retryable errors. [bfb6ebf](https://github.com/scalableminds/webknossos-libs/commit/bfb6ebf3d75305ce800e25b7475e10dea624ec32) ([mono#186](https://github.com/scalableminds/mono/pull/186))
+
+
 ## [5.2.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.2.0) - 2026-12-01
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.1.0...v5.2.0)
 

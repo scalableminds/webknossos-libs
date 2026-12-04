@@ -9,6 +9,10 @@ in the _Changed_ sections.
 
 Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
+## [5.3.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.0) - 2026-12-04
+[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.2.0...v5.3.0)
+
+
 ## [5.2.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.2.0) - 2026-12-01
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.1.0...v5.2.0)
 
