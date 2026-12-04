@@ -596,6 +596,32 @@ def test_bounding_box_on_disk(data_format: DataFormat, output_path: UPath) -> No
         assert set(bounding_boxes_on_disk) == expected_results
 
 
+@pytest.mark.parametrize("data_format", [DataFormat.Zarr, DataFormat.Zarr3])
+def test_array_info_cached_per_opened_array(
+    data_format: DataFormat, tmp_path: UPath
+) -> None:
+    ds = Dataset(UPath(tmp_path) / "ds", voxel_size=(1, 1, 1))
+    mag = ds.add_layer("color", COLOR_CATEGORY, data_format=data_format).add_mag(
+        1, chunk_shape=32, shard_shape=32
+    )
+    data = np.ones((32, 32, 32), dtype=np.uint8)
+    mag.write(data, absolute_offset=(0, 0, 0), allow_resize=True)
+    array = mag._array
+
+    info = array.info
+    mag.write(data, absolute_offset=(0, 0, 0))
+    assert array.info is info
+
+    mag.write(data, absolute_offset=(32, 0, 0), allow_resize=True)
+    assert array.info is not info
+    assert array.info.bounding_box.bottomright_xyz.x == 64
+
+    info = array.info
+    array.close()
+    assert array.info is not info
+    assert array.info == info
+
+
 @pytest.mark.parametrize("data_format,output_path", DATA_FORMATS_AND_OUTPUT_PATHS)
 def test_compression(data_format: DataFormat, output_path: UPath) -> None:
     new_dataset_path = prepare_dataset_path(data_format, output_path)

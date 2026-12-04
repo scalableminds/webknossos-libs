@@ -473,6 +473,7 @@ class WKWArray(BaseArray):
 
 class TensorStoreArray(BaseArray):
     _cached_array: tensorstore.TensorStore | None
+    _cached_info: tuple[tensorstore.TensorStore, ArrayInfo] | None
     _tensorstore_data_format: str
     _dimension_names: tuple[str, ...] | None
 
@@ -487,11 +488,25 @@ class TensorStoreArray(BaseArray):
         number matches the array's rank."""
         super().__init__(path)
         self._dimension_names = dimension_names
+        self._cached_info = None
         self._cached_array = (
             None
             if _cached_array is None
             else self._apply_dimension_names(_cached_array)
         )
+
+    @property
+    def info(self) -> ArrayInfo:
+        # Reading the info is costly (and with tensorstore 0.1.87 leaks memory on
+        # every `spec().to_json()`), but it only changes with the opened array.
+        array = self._array
+        if self._cached_info is None or self._cached_info[0] is not array:
+            self._cached_info = (array, self._read_info(array))
+        return self._cached_info[1]
+
+    @abstractmethod
+    def _read_info(self, array: tensorstore.TensorStore) -> ArrayInfo:
+        pass
 
     def _apply_dimension_names(
         self, array: tensorstore.TensorStore
@@ -858,7 +873,11 @@ class Zarr3Array(TensorStoreArray):
 
     @property
     def info(self) -> Zarr3ArrayInfo:
-        array = self._array
+        info = super().info
+        assert isinstance(info, Zarr3ArrayInfo)
+        return info
+
+    def _read_info(self, array: tensorstore.TensorStore) -> Zarr3ArrayInfo:
         array_codecs = _codec_json(array)["codecs"]
         chunk_key_encoding = array.spec().to_json()["metadata"]["chunk_key_encoding"]
 
@@ -978,9 +997,7 @@ class Zarr2Array(TensorStoreArray):
     ) -> "Zarr2Array":
         return cls._open(path, dimension_names)
 
-    @property
-    def info(self) -> ArrayInfo:
-        array = self._array
+    def _read_info(self, array: tensorstore.TensorStore) -> ArrayInfo:
         chunk_shape, shard_shape, shape = self._get_array_dimensions(array)
 
         return ArrayInfo(
@@ -1063,9 +1080,7 @@ class NeuroglancerPrecomputedArray(TensorStoreArray):
             "scale_metadata": {"key": path.name},
         }
 
-    @property
-    def info(self) -> ArrayInfo:
-        array = self._array
+    def _read_info(self, array: tensorstore.TensorStore) -> ArrayInfo:
         chunk_shape, shard_shape, shape = self._get_array_dimensions(array)
         # The array is stored as (x, y, z, c), but read() returns (c, x, y, z).
         bounding_box = NormalizedBoundingBox(
@@ -1114,9 +1129,7 @@ class N5Array(TensorStoreArray):
     def open(cls, path: UPath) -> "N5Array":
         return cls._open(path)
 
-    @property
-    def info(self) -> ArrayInfo:
-        array = self._array
+    def _read_info(self, array: tensorstore.TensorStore) -> ArrayInfo:
         chunk_shape, shard_shape, shape = self._get_array_dimensions(array)
 
         return ArrayInfo(
