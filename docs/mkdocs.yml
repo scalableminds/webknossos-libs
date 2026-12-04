@@ -41,6 +41,7 @@ theme:
     - navigation.path
     - navigation.footer
     - toc.follow
+    - content.tooltips
     - search
     - search.highlight
     - search.suggest
@@ -63,6 +64,7 @@ extra:
 
 hooks:
   - hooks.py
+  - ui_elements.py
 
 plugins:
   # - gen-files:
