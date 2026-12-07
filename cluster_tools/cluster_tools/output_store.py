@@ -4,6 +4,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from uuid import uuid4
 
+from cluster_tools._utils.sharding import get_shard_dir, is_shard_dir_name
+
 
 class OutputStore(ABC):
     """Persists the pickled outputs of jobs and hands them back to the executor.
@@ -48,11 +50,13 @@ class FileOutputStore(OutputStore):
     def __init__(self, directory: str | os.PathLike | None = None):
         self.directory = None if directory is None else Path(directory)
 
-    def default_key(self, job_id: str) -> str:
+    def default_key(self, job_id: str, *, task_number: int | None = None) -> str:
         assert self.directory is not None, (
             "FileOutputStore needs a directory to derive default keys."
         )
-        return str(self.directory / f"cfut.out.{job_id}.pickle")
+        # Sharded into a sub directory if CFUT_SHARD_SIZE is set.
+        directory = get_shard_dir(str(self.directory), task_number)
+        return str(Path(directory) / f"cfut.out.{job_id}.pickle")
 
     @staticmethod
     def preliminary_path(key: str) -> Path:
@@ -65,8 +69,7 @@ class FileOutputStore(OutputStore):
         # across filesystems. Mode "x" creates it exclusively.
         tmp = dest.with_name(f"{dest.name}.{uuid4().hex}.tmp")
         try:
-            with tmp.open("xb") as f:
-                f.write(data)
+            self._write_tmp(tmp, data)
             # Path.replace overwrites an existing destination, also on Windows.
             tmp.replace(dest)
         except BaseException:
@@ -75,6 +78,25 @@ class FileOutputStore(OutputStore):
         # Only the output written last is kept for a key.
         other = self.preliminary_path(key) if success else Path(key)
         other.unlink(missing_ok=True)
+
+    def _write_tmp(self, tmp: Path, data: bytes, attempts: int = 5) -> None:
+        # Empty shard directories may be removed by the clean up of a concurrent
+        # run, so they are created (again) if needed.
+        in_shard_dir = (
+            self.directory is not None
+            and tmp.parent.parent == self.directory
+            and is_shard_dir_name(tmp.parent.name)
+        )
+        for attempt in range(attempts):
+            if in_shard_dir:
+                tmp.parent.mkdir(exist_ok=True)
+            try:
+                with tmp.open("xb") as f:
+                    f.write(data)
+                return
+            except FileNotFoundError:
+                if not in_shard_dir or attempt == attempts - 1:
+                    raise
 
     def poll(self, keys: Iterable[str]) -> set[str]:
         return {

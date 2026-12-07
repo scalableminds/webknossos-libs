@@ -156,6 +156,7 @@ class KubernetesExecutor(ClusterExecutor):
         job_name: str | None = None,
         additional_setup_lines: list[str] | None = None,  # noqa:  ARG002 Unused method argument: `additional_setup_lines`
         job_count: int | None = None,
+        shard_offset: int = 0,  # noqa: ARG002 Sharding is not supported
     ) -> tuple[list[Future[str]], list[tuple[int, int]]]:
         """Starts a Kubernetes pod that runs the specified shell command line."""
 
