@@ -48,13 +48,13 @@ class OutputWaitThread(threading.Thread):
             self.waiting[key] = value
 
     @staticmethod
-    def _poll_single(store: "OutputStore", key: str) -> set[str]:
+    def _poll(store: "OutputStore", keys: list[str]) -> set[str]:
+        # A store can be remote, so a failing poll must not kill this thread;
+        # it is retried on the next iteration.
         try:
-            return store.poll([key])
+            return store.poll(keys)
         except Exception:
-            logging.warning(
-                f"Polling the output store for {key} failed.", exc_info=True
-            )
+            logging.warning("Polling the output store failed, retrying.", exc_info=True)
             return set()
 
     def run(self) -> None:
@@ -83,45 +83,50 @@ class OutputWaitThread(threading.Thread):
                     if job_id not in pending_tasks
                 ]
                 # Check for outputs in one batch as a fast indicator for job completion.
-                # A store can be remote, so a failing poll must not kill this thread;
-                # it is retried on the next iteration.
-                try:
-                    written_keys = store.poll(keys_to_check)
-                except Exception:
-                    logging.warning(
-                        "Polling the output store failed, retrying.", exc_info=True
-                    )
-                    written_keys = set()
-
+                written_keys = self._poll(store, keys_to_check)
+                unwritten_keys = []
                 for key in keys_to_check:
+                    if key in written_keys:
+                        handle_completed_job(self.waiting[key], key, False)
+                    else:
+                        unwritten_keys.append(key)
+
+                # Query the states of all remaining jobs at once.
+                states = (
+                    self.executor.check_job_states(
+                        [self.waiting[key] for key in unwritten_keys]
+                    )
+                    if unwritten_keys
+                    else {}
+                )
+
+                # We have to re-check for the outputs since they could be written in the mean time
+                written_keys = (
+                    self._poll(store, unwritten_keys) if unwritten_keys else set()
+                )
+                for key in unwritten_keys:
                     job_id = self.waiting[key]
 
                     if key in written_keys:
                         handle_completed_job(job_id, key, False)
-                    elif self.executor is not None:
-                        status = self.executor.check_job_state(job_id)
+                        continue
 
-                        # We have to re-check for the output since this could be written in the mean time
-                        if key in self._poll_single(store, key):
-                            handle_completed_job(job_id, key, False)
+                    status = states.get(job_id, "ignore")
+                    if status == "completed":
+                        self.retryMap[key] = self.retryMap.get(key, 0)
+                        self.retryMap[key] += 1
+
+                        if self.retryMap[key] <= OutputWaitThread.MAX_RETRY:
+                            # Retry by looping again
+                            logging.warning(
+                                f"Job state is completed, but output {key} couldn't be found. Retrying {self.retryMap[key]}/{OutputWaitThread.MAX_RETRY}"
+                            )
                         else:
-                            if status == "completed":
-                                self.retryMap[key] = self.retryMap.get(key, 0)
-                                self.retryMap[key] += 1
+                            logging.error(
+                                f"Job state is completed, but output {key} couldn't be found."
+                            )
+                            handle_completed_job(job_id, key, True)
 
-                                if self.retryMap[key] <= OutputWaitThread.MAX_RETRY:
-                                    # Retry by looping again
-                                    logging.warning(
-                                        f"Job state is completed, but output {key} couldn't be found. Retrying {self.retryMap[key]}/{OutputWaitThread.MAX_RETRY}"
-                                    )
-                                else:
-                                    logging.error(
-                                        f"Job state is completed, but output {key} couldn't be found."
-                                    )
-                                    handle_completed_job(job_id, key, True)
-
-                            elif status == "failed":
-                                handle_completed_job(job_id, key, True)
-                            elif status == "ignore":
-                                pass
+                    elif status == "failed":
+                        handle_completed_job(job_id, key, True)
             time.sleep(self.interval)
