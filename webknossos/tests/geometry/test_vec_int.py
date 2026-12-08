@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from webknossos.geometry import Mag, VecInt
 
@@ -126,3 +127,54 @@ def test_ordering() -> None:
     assert VecInt(1, 2, 3, 5, axes=axes) > VecInt(1, 2, 3, 4, axes=axes)
     assert VecInt(1, 2, 3, 4, axes=axes) <= VecInt(1, 2, 3, 4, axes=axes)
     assert VecInt(1, 2, 3, 4, axes=axes) < (1, 2, 3, 5)
+
+
+def test_from_str() -> None:
+    axes = ("c", "x", "y", "z")
+    vector = VecInt(1, -2, 3, 4, axes=axes)
+    assert VecInt.from_str(repr(vector)) == vector
+    assert VecInt.from_str(repr(vector)).axes == axes
+    assert VecInt.from_str("(1, -2, 3, 4)", axes=axes) == vector
+    assert VecInt("1,-2,3,4", axes=axes).axes == axes
+    with pytest.raises(ValueError, match="without axes"):
+        VecInt.from_str("1,2,3")
+
+
+def test_moveaxis() -> None:
+    vector = VecInt(1, 2, 3, 4, axes=("c", "x", "y", "z"))
+    moved = vector.moveaxis(0, -1)
+    assert moved == (2, 3, 4, 1)
+    assert moved.axes == ("x", "y", "z", "c")
+    assert vector.moveaxis([0, 1], [1, 0]).axes == ("x", "c", "y", "z")
+
+
+def test_numpy_integer_operand() -> None:
+    vector = VecInt(1, 2, 3, 4, axes=("x", "y", "z", "t"))
+    assert vector * np.int64(2) == (2, 4, 6, 8)
+    assert vector + np.uint8(1) == (2, 3, 4, 5)
+    assert all(type(element) is int for element in vector * np.int64(2))
+
+
+def test_prod_does_not_overflow() -> None:
+    assert VecInt(2**30, 2**30, 2**30, 2, axes=("x", "y", "z", "t")).prod() == 2**91
+
+
+def test_from_str_rejects_malformed_input() -> None:
+    xyz = ("x", "y", "z")
+    with pytest.raises(ValueError):
+        VecInt.from_str("1.5,2,3", axes=xyz)
+    with pytest.raises(ValueError):
+        VecInt.from_str("1,2", axes=xyz)
+    with pytest.raises(ValueError):
+        VecInt.from_str("abc", axes=xyz)
+    with pytest.raises(ValueError):
+        VecInt.from_str("VecInt(1,2, axes=())")
+    with pytest.raises(ValueError):
+        VecInt("1,2,3", axes=("x", "y", "z", "t"))
+
+
+def test_keyword_values_are_python_ints() -> None:
+    big = np.int64(2**30)
+    vector = VecInt(x=big, y=big, z=big)  # pyrefly: ignore[bad-argument-type]
+    assert all(type(element) is int for element in vector)
+    assert vector.prod() == 2**90

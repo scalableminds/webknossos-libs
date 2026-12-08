@@ -103,3 +103,36 @@ def test_ordering() -> None:
     # Incomparable types still raise rather than comparing by identity
     with pytest.raises(TypeError):
         Vec3Int(1, 2, 3) < "abc"
+
+
+def test_from_str() -> None:
+    assert Vec3Int.from_str("1,2,3") == Vec3Int(1, 2, 3)
+    assert Vec3Int.from_str("(1, -2, 3)") == Vec3Int(1, -2, 3)
+    assert Vec3Int.from_str(repr(Vec3Int(4, 5, 6))) == Vec3Int(4, 5, 6)
+    assert Vec3Int.from_str("2") == Vec3Int(2, 2, 2)
+    assert Vec3Int("1,2,3") == Vec3Int(1, 2, 3)
+
+
+def test_truncates_float_array() -> None:
+    assert Vec3Int(np.array([1.7, -0.5, 3.0])) == Vec3Int(1, 0, 3)
+
+
+def test_moveaxis() -> None:
+    assert Vec3Int(1, 2, 3).moveaxis(0, -1) == Vec3Int(2, 3, 1)
+
+
+def test_numpy_integer_operand() -> None:
+    assert Vec3Int(1, 2, 3) * np.int64(2) == Vec3Int(2, 4, 6)
+    assert Vec3Int(4, 5, 6).ceildiv(np.int32(4)) == Vec3Int(1, 2, 2)
+
+
+def test_prod_does_not_overflow() -> None:
+    assert Vec3Int(2**30, 2**30, 2**30).prod() == 2**90
+
+
+def test_from_str_rejects_malformed_input() -> None:
+    for string in ["", "1,2", "1,2,3,4", "1.5,2,3"]:
+        with pytest.raises(ValueError):
+            Vec3Int.from_str(string)
+    with pytest.raises(ValueError):
+        Vec3Int("3,2,1", axes=("z", "y", "x"))

@@ -1,3 +1,4 @@
+import math
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from operator import add, floordiv, mod, mul, sub
@@ -94,7 +95,7 @@ class VecInt(Sequence[int]):
             if isinstance(args[0], np.ndarray):
                 assert np.count_nonzero(args[0] % 1) == 0, _value_error(args)
             if isinstance(args[0], str):
-                return cls.from_str(args[0])
+                return cls.from_str(args[0], axes=axes)
             if isinstance(args[0], Iterable):
                 as_tuple = tuple(int(item) for item in args[0])
                 if args[1:] and isinstance(args[1], Iterable):
@@ -110,7 +111,7 @@ class VecInt(Sequence[int]):
         else:
             assert kwargs, _value_error(args)
             assert axes is None, _value_error(args)
-            as_tuple = tuple(kwargs.values())
+            as_tuple = tuple(int(value) for value in kwargs.values())
 
         assert as_tuple is not None, _value_error(args)
 
@@ -260,17 +261,41 @@ class VecInt(Sequence[int]):
             return default
 
     @staticmethod
-    def from_str(string: str) -> "VecInt":
+    def from_str(string: str, axes: Iterable[str] | None = None) -> "VecInt":
         """
         Returns a new ND Vector from a string representation.
 
+        Accepts comma-separated values, optionally in parentheses, such as `"1,2,3"` or
+        `"(1, 2, 3)"`, and the `repr` of a vector, such as
+        `"VecInt(1,2,3, axes=('x', 'y', 'z'))"`.
+
         Args:
             string (str): The string representation of the vector.
+            axes (Iterable[str] | None): The axes of the vector. Required if the string
+                does not contain them.
 
         Returns:
             VecInt: The new vector.
         """
-        return VecInt(tuple(map(int, re.findall(r"\d+", string))))
+        values_part, _, axes_part = string.partition("axes=")
+        # Drop a leading class name such as `Vec3Int(`, whose digits are no values.
+        values_part = re.sub(r"^\s*[A-Za-z_]\w*\s*\(", "", values_part)
+        values = tuple(
+            int(token) for token in re.split(r"[,\s()]+", values_part) if token
+        )
+        if axes is None and axes_part:
+            axes = re.findall(r"\w+", axes_part)
+        if axes is None:
+            raise ValueError(
+                f"Cannot parse {string!r} as VecInt without axes. Pass them with `axes=`."
+            )
+        axes = tuple(axes)
+        if not values or len(values) != len(axes):
+            raise ValueError(
+                f"Cannot parse {string!r} as VecInt with the axes {axes}: "
+                + f"got {len(values)} values for {len(axes)} axes."
+            )
+        return VecInt(values, axes=axes)
 
     def with_replaced(self: _T, axis: str | int, new_element: int) -> _T:
         """Returns a new ND Vector with a replaced element at a given axis (or index for backwards compatibility)."""
@@ -369,10 +394,12 @@ class VecInt(Sequence[int]):
         return all(element == first for element in self)
 
     def _element_wise(
-        self: _T, other: Union[int, "VecIntLike"], fn: Callable[[int, Any], int]
+        self: _T,
+        other: Union[int, np.integer, "VecIntLike"],
+        fn: Callable[[int, Any], int],
     ) -> _T:
-        if isinstance(other, int):
-            other_imported = VecInt.full(other, axes=self.axes)
+        if isinstance(other, (int, np.integer)):
+            other_imported = VecInt.full(int(other), axes=self.axes)
         else:
             other_imported = VecInt(other, axes=self.axes)
             assert len(other_imported) == len(self), (
@@ -388,39 +415,39 @@ class VecInt(Sequence[int]):
     # Note: When adding regular tuples the first tuple is extended with the second tuple.
     # For VecInt we want to add the elements at the same index.
     # Do not add VecInt to plain tuple! Hence the type:ignore)
-    def __add__(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def __add__(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         return self._element_wise(other, add)
 
-    def __sub__(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def __sub__(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         return self._element_wise(other, sub)
 
     # Note: When multiplying regular tuples with an int those are repeated,
     # which is a different behavior in the superclass! Hence the type:ignore.
-    def __mul__(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def __mul__(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         return self._element_wise(other, mul)
 
-    def __floordiv__(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def __floordiv__(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         return self._element_wise(other, floordiv)
 
-    def __mod__(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def __mod__(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         return self._element_wise(other, mod)
 
     def __neg__(self: _T) -> _T:
         return self.__class__((-elem for elem in self), axes=self.axes)
 
-    def ceildiv(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def ceildiv(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         """
         Returns a new VecInt with the ceil division of each element by the other.
         """
         return (self + other - 1) // other
 
-    def pairmax(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def pairmax(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         """
         Returns a new VecInt with the maximum of each pair of elements from the two vectors.
         """
         return self._element_wise(other, max)
 
-    def pairmin(self: _T, other: Union[int, "VecIntLike"]) -> _T:
+    def pairmin(self: _T, other: Union[int, np.integer, "VecIntLike"]) -> _T:
         """
         Returns a new VecInt with the minimum of each pair of elements from the two vectors.
         """
@@ -430,7 +457,7 @@ class VecInt(Sequence[int]):
         """
         Returns the product of all elements in the vector.
         """
-        return int(np.prod(self.to_np()))
+        return math.prod(self._data)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({','.join(str(element) for element in self)}, axes={self.axes})"
@@ -466,9 +493,10 @@ class VecInt(Sequence[int]):
         indices = np.moveaxis(
             np.zeros(tuple(i for i in range(len(self)))), source, target
         ).shape
-        arr = self.to_np()[np.array(indices)]
-        axes = np.array(self.axes)[np.array(indices)]
-        return self.__class__(arr, axes=axes)
+        return self.__class__(
+            tuple(self._data[i] for i in indices),
+            axes=tuple(self.axes[i] for i in indices),
+        )
 
     @classmethod
     def zeros(cls, axes: tuple[str, ...]) -> "VecInt":

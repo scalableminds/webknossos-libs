@@ -57,6 +57,9 @@ class Vec3Int(VecInt):
             if isinstance(args[0], Vec3Int):
                 return args[0]
 
+            if isinstance(args[0], str) and len(args) == 1:
+                return Vec3Int.from_str(args[0], axes=axes)
+
             assert axes is not None, _VALUE_ERROR
 
             if isinstance(args[0], Iterable):
@@ -148,15 +151,20 @@ class Vec3Int(VecInt):
         return Vec3Int(vec_or_int)
 
     @staticmethod
-    def from_str(string: str) -> "Vec3Int":
-        if re.match(r"^\(\d+,\d+,\d+\)$", string):
-            # matches a string that consists of three comma-separated digits in parentheses
-            return Vec3Int(tuple(map(int, re.findall(r"\d+", string))))
-        elif re.match(r"^\d+,\d+,\d+$", string):
-            # matches a string that consists of three digits separated by commas
-            return Vec3Int(tuple(map(int, string.split(","))))
-
-        return Vec3Int.full(int(string))
+    def from_str(string: str, axes: Iterable[str] | None = None) -> "Vec3Int":
+        """Parses a `Vec3Int` from a string such as `"1,2,3"`, `"(1, 2, 3)"` or
+        `"Vec3Int(1,2,3)"`. A single number such as `"2"` sets all three components."""
+        if axes is not None and tuple(axes) != XYZ_AXES:
+            raise ValueError(f"Vec3Int only supports the axes {XYZ_AXES}, got {axes}.")
+        parts = re.split(r"[,\s]+", string.strip().removeprefix("Vec3Int").strip("()"))
+        values = tuple(int(part) for part in parts if part)
+        if len(values) == 1:
+            return Vec3Int.full(values[0])
+        if len(values) != 3:
+            raise ValueError(
+                f"Cannot parse {string!r} as Vec3Int: expected 1 or 3 values, got {len(values)}."
+            )
+        return Vec3Int(values)
 
     @classmethod
     def zeros(cls, _axes: tuple[str, ...] = XYZ_AXES) -> "Vec3Int":

@@ -132,11 +132,22 @@ class BoundingBox(NDBoundingBox):
 
         Args:
             points (Iterable[Vec3IntLike]): Set of points to be bounded. Each point must be convertible to Vec3Int.
+                Points given as float numpy arrays are floored to the voxel that contains them.
 
         Returns:
-            BoundingBox: A bounding box that is the minimum size needed to contain all input points.exactly containing all points."""
+            BoundingBox: A bounding box that is the minimum size needed to contain all input points."""
 
-        all_points = np.array([Vec3Int(point).to_list() for point in points])
+        all_points = np.array(
+            [
+                Vec3Int(
+                    np.floor(point)
+                    if isinstance(point, np.ndarray)
+                    and np.issubdtype(point.dtype, np.floating)
+                    else point
+                ).to_list()
+                for point in points
+            ]
+        )
         topleft = all_points.min(axis=0)
         bottomright = all_points.max(axis=0)
 

@@ -355,3 +355,9 @@ def test_iter_chunk_toplefts_clip_to_preserves_alignment_phase() -> None:
         for start in unclipped
         if all(s + 8 > c_start for s, c_start in zip(start, clip.topleft))
     ]
+
+
+def test_from_points_floors_float_points() -> None:
+    points = np.array([[85.1, 21.7, 1.0], [-0.5, 30.9, 2.0]])
+    assert BoundingBox.from_points(points) == BoundingBox((-1, 21, 1), (87, 10, 2))
+    assert BoundingBox.from_points([(1, 2, 3)]) == BoundingBox((1, 2, 3), (1, 1, 1))
