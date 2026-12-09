@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager, contextmanager
 from enum import Enum
 from multiprocessing import cpu_count
 from os import environ
-from typing import Annotated, NamedTuple
+from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlparse
 
 import numpy as np
@@ -88,8 +88,9 @@ def _try_parse_number(value: str) -> str | int | float:
 def parse_job_resources(value: str) -> dict:
     """Parses --job-resources in 'key=value,key=value' or JSON format.
 
-    key=value format: dashes in keys are converted to underscores (e.g. cpus-per-task=4).
-    JSON format: keys are used as-is and must already use underscores (e.g. {"cpus_per_task": 4}).
+    In both formats, keys are kept as written. SLURM needs its option names with
+    dashes (e.g. cpus-per-task=4), so they must not be changed here.
+    `get_executor_for_args` normalizes the keys that need it.
     """
     value = value.strip()
     if value.startswith("{"):
@@ -101,12 +102,25 @@ def parse_job_resources(value: str) -> dict:
         result = {}
         for pair in value.split(","):
             key, val = pair.split("=", 1)
-            result[key.strip().replace("-", "_")] = _try_parse_number(val.strip())
+            result[key.strip()] = _try_parse_number(val.strip())
         return result
     except ValueError as e:
         raise ValueError(
             f"Invalid --job-resources format. Expected 'key=value,key=value' or JSON. Got: {value!r}"
         ) from e
+
+
+def _pop_batch_size(job_resources: dict) -> Any:
+    """Removes the batch size from `job_resources`, spelled `batch-size` or `batch_size`."""
+    if "batch-size" in job_resources and "batch_size" in job_resources:
+        raise typer.BadParameter(
+            "Set either batch-size or batch_size in --job-resources, not both.",
+            param_hint="--job-resources",
+        )
+    batch_size = job_resources.pop("batch-size", None)
+    if batch_size is None:
+        batch_size = job_resources.pop("batch_size", None)
+    return batch_size
 
 
 JobResourcesOption = Annotated[
@@ -154,9 +168,16 @@ def get_executor_for_args(
                 param_hint="--job-resources",
             )
         job_resources_parsed = dict(job_resources)
+        if distribution_strategy == DistributionStrategy.KUBERNETES:
+            # The kubernetes executor reads keys with underscores (e.g. node_selector).
+            job_resources_parsed = {
+                key.replace("-", "_"): value
+                for key, value in job_resources_parsed.items()
+            }
 
         if distribution_strategy == DistributionStrategy.SLURM_BATCHING:
-            batch_size = job_resources_parsed.pop("batch_size", None)
+            # The other keys are SLURM options and are passed on unchanged.
+            batch_size = _pop_batch_size(job_resources_parsed)
             if batch_size is not None and jobs is not None:
                 raise typer.BadParameter(
                     "--jobs and batch-size in --job-resources are mutually exclusive for slurm+batching.",

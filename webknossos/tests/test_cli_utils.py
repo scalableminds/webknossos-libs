@@ -19,9 +19,17 @@ from webknossos.cli._utils import (
 
 def test_parse_job_resources_key_value_format() -> None:
     assert parse_job_resources("batch-size=10,mem=32G,time=02:00:00") == {
-        "batch_size": 10,
+        "batch-size": 10,
         "mem": "32G",
         "time": "02:00:00",
+    }
+
+
+def test_parse_job_resources_keeps_dashes_in_keys() -> None:
+    # SLURM option names need their dashes, e.g. sbatch --cpus-per-task.
+    assert parse_job_resources("cpus-per-task=4,mem-per-cpu=2G") == {
+        "cpus-per-task": 4,
+        "mem-per-cpu": "2G",
     }
 
 
@@ -30,7 +38,6 @@ def test_parse_job_resources_single_pair() -> None:
 
 
 def test_parse_job_resources_int_conversion() -> None:
-    # dashes in keys are converted to underscores
     assert parse_job_resources("nice=10,mem=32G") == {
         "nice": 10,
         "mem": "32G",
@@ -228,4 +235,74 @@ def test_slurm_batching_with_batch_size() -> None:
         debug=True,
         keep_logs=True,
         job_resources={"mem": "1G"},
+    )
+
+
+def test_slurm_passes_dashed_keys_unchanged() -> None:
+    mock_executor = _make_mock_executor()
+    with patch(
+        "webknossos.cli._utils.get_executor", return_value=mock_executor
+    ) as mock_get:
+        with get_executor_for_args(
+            jobs=None,
+            distribution_strategy=DistributionStrategy.SLURM,
+            job_resources=parse_job_resources("cpus-per-task=4,mem=1G"),
+        ):
+            pass
+    mock_get.assert_called_once_with(
+        "slurm",
+        debug=True,
+        keep_logs=True,
+        job_resources={"cpus-per-task": 4, "mem": "1G"},
+    )
+
+
+@pytest.mark.parametrize("batch_size_key", ["batch-size", "batch_size"])
+def test_slurm_batching_accepts_both_batch_size_spellings(
+    batch_size_key: str,
+) -> None:
+    mock_executor = _make_mock_executor()
+    with patch(
+        "webknossos.cli._utils.get_executor", return_value=mock_executor
+    ) as mock_get:
+        result = get_executor_for_args(
+            jobs=None,
+            distribution_strategy=DistributionStrategy.SLURM_BATCHING,
+            job_resources={batch_size_key: 5, "cpus-per-task": 2},
+        )
+    assert isinstance(result, BatchingExecutor)
+    assert result.batch_size == 5
+    mock_get.assert_called_once_with(
+        "slurm",
+        debug=True,
+        keep_logs=True,
+        job_resources={"cpus-per-task": 2},
+    )
+
+
+def test_slurm_batching_rejects_both_batch_size_spellings() -> None:
+    with pytest.raises(typer.BadParameter, match="batch_size"):
+        get_executor_for_args(
+            jobs=None,
+            distribution_strategy=DistributionStrategy.SLURM_BATCHING,
+            job_resources={"batch-size": 5, "batch_size": 6},
+        )
+
+
+def test_kubernetes_converts_dashes_to_underscores() -> None:
+    mock_executor = _make_mock_executor()
+    with patch(
+        "webknossos.cli._utils.get_executor", return_value=mock_executor
+    ) as mock_get:
+        with get_executor_for_args(
+            jobs=None,
+            distribution_strategy=DistributionStrategy.KUBERNETES,
+            job_resources={"memory": "1G", "python-executable": "python3"},
+        ):
+            pass
+    mock_get.assert_called_once_with(
+        "kubernetes",
+        debug=True,
+        keep_logs=True,
+        job_resources={"memory": "1G", "python_executable": "python3"},
     )

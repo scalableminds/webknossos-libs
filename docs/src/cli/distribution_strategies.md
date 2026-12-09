@@ -10,16 +10,16 @@ Deploy tasks on a SLURM cluster to leverage distributed computing resources. Whe
 --job-resources mem=10M,time=00:05:00,partition=cpu
 ```
 
-Below is a list of the allowed resources and a brief explanation of each. For further details on their meanings, please refer to the [SLURM sbatch documentation](https://slurm.schedmd.com/sbatch.html):
+Each key is passed to `sbatch` as an option (`key=value` becomes `--key=value`), so use SLURM's option names with dashes, such as `cpus-per-task`. Below is a list of common resources and a brief explanation of each. For further details on their meanings, please refer to the [SLURM sbatch documentation](https://slurm.schedmd.com/sbatch.html):
 
 - **constraint**: Specifies job constraints (similar to the `-C, --constraint` option) to limit the job to nodes that match given characteristics.
-- **cpus_per_task**: Sets the number of CPUs allocated per task (matches `--cpus-per-task`).
+- **cpus-per-task**: Sets the number of CPUs allocated per task (matches `--cpus-per-task`).
 - **exclude**: Lists nodes to be excluded from job scheduling.
 - **gres**: Requests generic resources (e.g., GPUs) with the same semantics as the `--gres` option.
 - **mem**: Specifies the memory allocation for a job, equivalent to the memory parameter in SLURM.
 - **nice**: Defines the scheduling priority (nice value) at the time of job submission.
 - **ntasks**: Sets the total number of tasks for the job.
-- **ntasks_per_node**: Specifies the number of tasks to run on each node (corresponds to `--ntasks-per-node`).
+- **ntasks-per-node**: Specifies the number of tasks to run on each node (corresponds to `--ntasks-per-node`).
 - **nodelist**: Provides an explicit list of nodes to use for job execution.
 - **partition**: Designates the partition for the resource allocation (similar to `-p, --partition`).
 - **reservation**: Indicates a reservation name if specific reserved resources need to be used.
@@ -35,7 +35,7 @@ Like the `slurm` strategy, `--job-resources` is required. The number of SLURM jo
 # Use --jobs to control the total number of submitted SLURM jobs
 --jobs 100 --job-resources mem=32G
 
-# Or fix the number of work items per job via batch_size
+# Or fix the number of work items per job via batch-size (batch_size also works)
 --job-resources batch-size=50,mem=32G
 ```
 
