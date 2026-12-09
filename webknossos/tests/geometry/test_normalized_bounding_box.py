@@ -276,3 +276,32 @@ def test_from_wkw_dict_returns_nd_bounding_box_type() -> None:
     )
     assert isinstance(result, NDBoundingBox)
     assert isinstance(result, NormalizedBoundingBox)
+
+
+@pytest.mark.parametrize(
+    ("axis_order", "additional_axes"),
+    [
+        # Default index style without a channel axis
+        ({X_AXIS: 1, Y_AXIS: 2, Z_AXIS: 3}, True),
+        # Gapped axis order
+        ({C_AXIS: 0, X_AXIS: 2, Y_AXIS: 3, Z_AXIS: 4}, True),
+        ({C_AXIS: 0, X_AXIS: 2, Y_AXIS: 3, Z_AXIS: 4}, False),
+    ],
+)
+def test_to_wkw_dict_with_non_positional_axis_order(
+    axis_order: dict, additional_axes: bool
+) -> None:
+    d: dict = {
+        "topLeft": [1, 2, 3],
+        "width": 4,
+        "height": 5,
+        "depth": 6,
+        "axisOrder": axis_order,
+    }
+    if additional_axes:
+        d["additionalAxes"] = [{"name": "t", "bounds": [7, 15], "index": 5}]
+    num_channels = 2 if C_AXIS in axis_order else 1
+    if C_AXIS in axis_order:
+        d["numChannels"] = num_channels
+    bbox = NormalizedBoundingBox.from_wkw_dict(d).normalize_axes(num_channels)
+    assert bbox.to_wkw_dict() == d

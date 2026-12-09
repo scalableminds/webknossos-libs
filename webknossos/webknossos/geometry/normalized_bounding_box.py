@@ -64,6 +64,8 @@ class NormalizedBoundingBox(NDBoundingBox):
             return False
         return super().__eq__(other)
 
+    __hash__ = NDBoundingBox.__hash__
+
     def _denormalize_for_bbox_op(
         self, other: NDBoundingBox
     ) -> tuple[NDBoundingBox, NDBoundingBox, int] | None:
@@ -213,7 +215,7 @@ class NormalizedBoundingBox(NDBoundingBox):
         Returns:
             dict: A json dictionary representing the bounding box.
         """
-        if self.axes == CXYZ_AXES:
+        if self.axes == CXYZ_AXES and self.index == (0, 1, 2, 3):
             out = {
                 "topLeft": self.topleft_xyz.to_list(),
                 "width": self.size.x,
@@ -230,24 +232,23 @@ class NormalizedBoundingBox(NDBoundingBox):
         width, height, depth = None, None, None
         additional_axes = []
         for i, axis in enumerate(self.axes):
-            index = self.index[i]
             if axis == X_AXIS:
-                topleft[0] = self.topleft[index]
-                width = self.size[index]
+                topleft[0] = self.topleft[i]
+                width = self.size[i]
             elif axis == Y_AXIS:
-                topleft[1] = self.topleft[index]
-                height = self.size[index]
+                topleft[1] = self.topleft[i]
+                height = self.size[i]
             elif axis == Z_AXIS:
-                topleft[2] = self.topleft[index]
-                depth = self.size[index]
+                topleft[2] = self.topleft[i]
+                depth = self.size[i]
             elif axis == C_AXIS:
                 pass
             else:
                 additional_axes.append(
                     {
                         "name": axis,
-                        "bounds": [self.topleft[index], self.bottomright[index]],
-                        "index": index,
+                        "bounds": [self.topleft[i], self.bottomright[i]],
+                        "index": self.index[i],
                     }
                 )
         out = {

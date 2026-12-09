@@ -333,3 +333,24 @@ def test_negative_inversion(
     """Flipping the topleft and bottomright (by padding both with the negative size)
     results in the original bbox, as negative sizes are converted to positive ones."""
     assert bbox == bbox.padded_with_margins(-bbox.size, -bbox.size)
+
+
+def test_hash_is_consistent_with_eq() -> None:
+    bbox = NDBoundingBox((1, 2, 3, 4), (5, 6, 7, 8), axes=("x", "y", "z", "t"))
+    styled_bbox = NDBoundingBox(
+        (1, 2, 3, 4),
+        (5, 6, 7, 8),
+        axes=("x", "y", "z", "t"),
+        name="other",
+        color=(1, 0, 0, 1),
+        is_visible=False,
+    )
+    assert bbox == styled_bbox
+    assert hash(bbox) == hash(styled_bbox)
+
+
+def test_eq_with_different_axes_is_false() -> None:
+    bbox = NDBoundingBox((1, 2, 3, 4), (5, 6, 7, 8), axes=("x", "y", "z", "t"))
+    assert bbox != NDBoundingBox((1, 2, 3, 4), (5, 6, 7, 8), axes=("t", "x", "y", "z"))
+    assert bbox != NDBoundingBox((1, 2, 3), (5, 6, 7), axes=("x", "y", "z"))
+    assert bbox in [NDBoundingBox((1, 2, 3), (5, 6, 7), axes=("x", "y", "z")), bbox]

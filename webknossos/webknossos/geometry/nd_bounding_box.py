@@ -351,8 +351,11 @@ class NDBoundingBox:
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, NDBoundingBox):
-            self._check_compatibility(other)
-            return self.topleft == other.topleft and self.size == other.size
+            return (
+                self.axes == other.axes
+                and self.topleft == other.topleft
+                and self.size == other.size
+            )
 
         return NotImplemented
 
@@ -852,14 +855,13 @@ class NDBoundingBox:
             return self.with_topleft(self.topleft + VecInt(vector, axes=self.axes))
 
     def __hash__(self) -> int:
+        # The channel axis is skipped, so boxes that compare equal while ignoring
+        # channels hash equally.
         return hash(
-            (
-                self.topleft,
-                self.size,
-                self.axes,
-                self.index,
-                self.is_visible,
-                self.color,
+            tuple(
+                (axis, topleft, size)
+                for axis, topleft, size in zip(self.axes, self.topleft, self.size)
+                if axis != C_AXIS
             )
         )
 

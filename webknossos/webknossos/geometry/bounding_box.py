@@ -159,7 +159,8 @@ class BoundingBox(NDBoundingBox):
     @classmethod
     def from_checkpoint_name(cls, checkpoint_name: str) -> "BoundingBox":
         """This function extracts a bounding box in the format `x_y_z_sx_sy_xz` which is contained in a string."""
-        regex = r"(([0-9]+_){5}([0-9]+))"
+        # A leading minus sign only counts if it doesn't follow a letter or digit.
+        regex = r"(?:(?<![0-9A-Za-z])-)?[0-9]+(?:_-?[0-9]+){5}"
         match = re.search(regex, checkpoint_name)
         assert match is not None, (
             f"Could not extract bounding box from {checkpoint_name}"
@@ -266,8 +267,11 @@ class BoundingBox(NDBoundingBox):
         if isinstance(other, NormalizedBoundingBox):
             other = other.denormalize()
         if isinstance(other, NDBoundingBox):
-            self._check_compatibility(other)
-            return self.topleft == other.topleft and self.size == other.size
+            return (
+                self.axes == other.axes
+                and self.topleft == other.topleft
+                and self.size == other.size
+            )
 
         return NotImplemented
 
@@ -594,8 +598,7 @@ class BoundingBox(NDBoundingBox):
         """
         return attr.evolve(self, topleft=self.topleft + Vec3Int(vector))
 
-    def __hash__(self) -> int:
-        return hash(self.to_tuple6())
+    __hash__ = NDBoundingBox.__hash__
 
     def normalize_axes(self, num_channels: int) -> NormalizedBoundingBox:
         return NormalizedBoundingBox(

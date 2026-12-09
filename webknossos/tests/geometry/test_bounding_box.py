@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given, infer
 
 from webknossos import BoundingBox, Mag
-from webknossos.geometry import NormalizedBoundingBox
+from webknossos.geometry import NDBoundingBox, NormalizedBoundingBox
 
 
 def test_align_with_mag_ceiled() -> None:
@@ -355,6 +355,42 @@ def test_iter_chunk_toplefts_clip_to_preserves_alignment_phase() -> None:
         for start in unclipped
         if all(s + 8 > c_start for s, c_start in zip(start, clip.topleft))
     ]
+
+
+def test_from_checkpoint_name_with_negative_values() -> None:
+    bbox = BoundingBox((-5, 6, -7), (1, 2, 3))
+    assert BoundingBox.from_checkpoint_name(bbox.to_checkpoint_name()) == bbox
+    assert (
+        BoundingBox.from_checkpoint_name(f"prefix_{bbox.to_checkpoint_name()}.tif")
+        == bbox
+    )
+    assert BoundingBox.from_checkpoint_name("/path/-5_6_-7_1_2_3.tif") == BoundingBox(
+        (-5, 6, -7), (1, 2, 3)
+    )
+    assert BoundingBox.from_checkpoint_name(f"name-{bbox.to_checkpoint_name()}") == bbox
+    # A hyphen after a letter or digit is a separator, not a sign.
+    assert BoundingBox.from_checkpoint_name("ckpt-5_6_7_1_2_3") == BoundingBox(
+        (5, 6, 7), (1, 2, 3)
+    )
+
+
+def test_hash_is_consistent_with_eq() -> None:
+    bbox = BoundingBox((1, 2, 3), (4, 5, 6))
+    styled_bbox = BoundingBox(
+        (1, 2, 3), (4, 5, 6), name="other", color=(1, 0, 0, 1), is_visible=False
+    )
+    assert bbox == styled_bbox
+    assert hash(bbox) == hash(styled_bbox)
+
+    normalized_bbox = bbox.normalize_axes(3)
+    assert normalized_bbox == bbox
+    assert hash(normalized_bbox) == hash(bbox)
+    assert len({bbox, styled_bbox, normalized_bbox}) == 1
+
+
+def test_eq_with_different_axes_is_false() -> None:
+    bbox = BoundingBox((1, 2, 3), (4, 5, 6))
+    assert bbox != NDBoundingBox((1, 2, 3, 0), (4, 5, 6, 1), axes=("x", "y", "z", "t"))
 
 
 def test_from_points_floors_float_points() -> None:
