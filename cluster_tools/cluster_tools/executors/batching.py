@@ -118,13 +118,19 @@ class BatchingExecutor:
 
         items = list(args)
         batch_size = self._resolve_batch_size(len(items))
+        batches = list(_iter_batches(items, batch_size))
         all_item_futures: list[Future[_T]] = []
+        if not batches:
+            return all_item_futures
 
-        for batch in _iter_batches(items, batch_size):
-            batch_fn = partial(_apply_fn_to_batch, fn)
-            # pyrefly: ignore[missing-attribute]
-            batch_fn.__name__ = f"batch_{get_function_name(fn)}"
-            (batch_future,) = self._executor.map_to_futures(batch_fn, [batch])
+        batch_fn = partial(_apply_fn_to_batch, fn)
+        # pyrefly: ignore[missing-attribute]
+        batch_fn.__name__ = f"batch_{get_function_name(fn)}"
+        # All batches are submitted at once, so that a cluster executor runs them
+        # as one array job.
+        batch_futures = self._executor.map_to_futures(batch_fn, batches)
+
+        for batch, batch_future in zip(batches, batch_futures):
             item_futures: list[Future[_T]] = [Future() for _ in batch]
             all_item_futures.extend(item_futures)
 

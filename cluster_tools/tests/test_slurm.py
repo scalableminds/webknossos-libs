@@ -336,6 +336,29 @@ def test_slurm_number_of_submitted_jobs() -> None:
 
 
 @pytest.mark.requires_modified_slurm_config
+def test_slurm_batching_submits_one_array_job() -> None:
+    cfut_dir = "./test_batching_array_dir"
+    if os.path.exists(cfut_dir):
+        shutil.rmtree(cfut_dir)
+
+    with cluster_tools.get_executor(
+        "slurm", debug=True, cfut_dir=cfut_dir, keep_logs=True
+    ) as slurm_executor:
+        executor = cluster_tools.BatchingExecutor(slurm_executor, batch_size=2)
+        futures = executor.map_to_futures(square, range(5))
+        assert [fut.result() for fut in futures] == [i**2 for i in range(5)]
+
+    # The three batches are the tasks of a single array job.
+    log_job_ids = sorted(
+        name.removeprefix("slurmpy.").removesuffix(".log.stdout")
+        for name in os.listdir(cfut_dir)
+        if name.startswith("slurmpy.")
+    )
+    assert len(log_job_ids) == 3
+    assert len({job_id.split("_")[0] for job_id in log_job_ids}) == 1
+    assert sorted(job_id.split("_")[1] for job_id in log_job_ids) == ["0", "1", "2"]
+
+
 def test_slurm_max_array_size() -> None:
     expected_max_array_size = 2
 

@@ -75,10 +75,73 @@ def test_map_to_futures(inner_executor: cluster_tools.Executor) -> None:
     assert [f.result() for f in futures] == [2, 4, 6, 8, 10]
 
 
+def test_map_to_futures_calls_inner_once_with_all_batches(
+    inner_executor: cluster_tools.Executor,
+) -> None:
+    received_calls: list[list[list[int]]] = []
+    original_map_to_futures = inner_executor.map_to_futures
+
+    # pyrefly: ignore[implicit-any-parameter, unannotated-return]
+    def spy(fn, args, **kwargs):
+        batches = list(args)
+        received_calls.append(batches)
+        return original_map_to_futures(fn, batches, **kwargs)
+
+    with patch.object(inner_executor, "map_to_futures", side_effect=spy):
+        with BatchingExecutor(inner_executor, batch_size=3) as executor:
+            futures = executor.map_to_futures(double, range(7))
+            results = [f.result() for f in futures]
+
+    assert results == [0, 2, 4, 6, 8, 10, 12]
+    assert received_calls == [[[0, 1, 2], [3, 4, 5], [6]]]
+
+
 def test_map_to_futures_empty() -> None:
-    with BatchingExecutor(SequentialExecutor(), batch_size=3) as executor:
-        futures = executor.map_to_futures(double, [])
+    inner = SequentialExecutor()
+    with patch.object(inner, "map_to_futures") as inner_map_to_futures:
+        with BatchingExecutor(inner, batch_size=3) as executor:
+            futures = executor.map_to_futures(double, [])
     assert futures == []
+    inner_map_to_futures.assert_not_called()
+
+
+class _RecordingSubmitThread:
+    """Stands in for the slurm submit thread, so that nothing is submitted."""
+
+    scripts: list[str] = []
+
+    def __init__(self, scripts: list[str], *_args: object) -> None:
+        _RecordingSubmitThread.scripts.extend(scripts)
+
+    def start(self) -> None:
+        pass
+
+    def is_alive(self) -> bool:
+        return False
+
+    def stop(self) -> None:
+        pass
+
+
+def test_map_to_futures_submits_one_slurm_array_job(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from cluster_tools.schedulers import slurm
+
+    monkeypatch.setattr(slurm, "_JobSubmitThread", _RecordingSubmitThread)
+    monkeypatch.setattr(slurm.SlurmExecutor, "get_pending_tasks", lambda _: [])
+    monkeypatch.setenv("SLURM_MAX_ARRAY_SIZE", "1000")
+    monkeypatch.setenv("SLURM_MAX_SUBMIT_JOBS", "1000")
+    _RecordingSubmitThread.scripts = []
+
+    slurm_executor = slurm.SlurmExecutor(cfut_dir=str(tmp_path / ".cfut"))
+    try:
+        BatchingExecutor(slurm_executor, batch_size=3).map_to_futures(double, range(7))
+    finally:
+        slurm_executor.shutdown(wait=False, cancel_futures=True)
+
+    (script,) = _RecordingSubmitThread.scripts
+    assert "#SBATCH --array=0-2" in script.splitlines()
 
 
 def test_map_chunksize_raises() -> None:
