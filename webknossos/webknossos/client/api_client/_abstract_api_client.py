@@ -146,14 +146,14 @@ class AbstractApiClient(ABC):
         timeout_seconds: float | None = None,
     ) -> Iterator[bytes]:
         body_json = self._prepare_for_json(body_structured)
-        response = self._post(
+        yield from self._stream_request(
+            "POST",
             route,
             body_json=body_json,
             query=query,
             retry_count=retry_count,
             timeout_seconds=timeout_seconds,
         )
-        yield from response.iter_bytes()
 
     def _get_file(
         self, route: str, query: Query | None = None, retry_count: int = 0
@@ -321,6 +321,39 @@ class AbstractApiClient(ABC):
         assert response is not None, "Got no http response object"
         self._assert_good_response(response)
         return response
+
+    def _stream_request(
+        self,
+        method: str,
+        route: str,
+        query: Query | None = None,
+        body_json: Any | None = None,
+        retry_count: int = 0,
+        timeout_seconds: float | None = None,
+    ) -> Iterator[bytes]:
+        """Yields the response body as it arrives, without buffering it."""
+        assert retry_count >= 0, (
+            f"Cannot perform request with retry_count < 0, got {retry_count}"
+        )
+        url = self.url_from_route(route)
+        for attempt in range(retry_count + 1):
+            with httpx.stream(
+                method,
+                url,
+                params=self._omit_none_values_in_query(query),
+                json=body_json,
+                headers=self.headers,
+                timeout=timeout_seconds or self.timeout_seconds,
+                verify=SSL_CONTEXT,
+            ) as response:
+                if response.status_code not in (200, 400) and attempt < retry_count:
+                    continue
+                if not response.is_success:
+                    # The error message includes the body.
+                    response.read()
+                    self._assert_good_response(response)
+                yield from response.iter_bytes()
+                return
 
     def _omit_none_values_in_query(self, query: Query | None) -> Query | None:
         if query is None:
