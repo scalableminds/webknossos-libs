@@ -1,5 +1,4 @@
 import copy
-import inspect
 import logging
 import tempfile
 import warnings
@@ -261,6 +260,7 @@ class RemoteDataset(AbstractDataset[RemoteLayer, RemoteSegmentationLayer]):
             webknossos_url=webknossos_url,
             dataset_id=dataset_id,
             annotation_id_or_url=annotation_id_or_url,
+            caller="open",
         )
 
         with context_manager:
@@ -1502,16 +1502,18 @@ class RemoteDataset(AbstractDataset[RemoteLayer, RemoteSegmentationLayer]):
         webknossos_url: str | None = None,
         dataset_id: str | None = None,
         annotation_id_or_url: str | None = None,
+        caller: str,
     ) -> tuple["webknossos_context", str, str | None, str | None]:
         """Parses the given arguments to
         * context_manager that should be entered,
         * dataset_id,
+
+        `caller` is the public method name, used in error messages.
         """
         from .. import Annotation
         from ..client._resolve_short_link import resolve_short_link
         from ..client.context import _get_context, webknossos_context
 
-        caller = inspect.stack()[1].function
         current_context = _get_context()
 
         if annotation_id_or_url is not None:
@@ -1660,6 +1662,7 @@ class RemoteDataset(AbstractDataset[RemoteLayer, RemoteSegmentationLayer]):
             sharing_token=token,
             webknossos_url=webknossos_url,
             dataset_id=dataset_id,
+            caller="trigger_reload_in_datastore",
         )
 
         with context_manager:
