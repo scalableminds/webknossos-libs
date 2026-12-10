@@ -452,9 +452,8 @@ def from_images(
 
     if layer_name is not None:
         if len(filepaths_per_layer) == 1:
-            filepaths_per_layer[layer_name] = filepaths_per_layer.pop(
-                layer_name_from_mapping
-            )
+            (only_layer_filepaths,) = filepaths_per_layer.values()
+            filepaths_per_layer = {layer_name: only_layer_filepaths}
         else:
             filepaths_per_layer = {
                 f"{layer_name}_{k}": v for k, v in filepaths_per_layer.items()

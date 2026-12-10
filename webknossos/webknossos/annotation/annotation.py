@@ -99,7 +99,7 @@ from ._nml_conversion import (
     nml_to_skeleton,
     nml_volume_to_segments,
 )
-from .volume_layer import SegmentInformation, VolumeLayer
+from .volume_layer import SegmentInformation, VolumeLayer, _open_binary
 
 logger = logging.getLogger(__name__)
 
@@ -626,7 +626,7 @@ class Annotation:
                     i for i in possible_paths if str(i.at) == volume.location
                 ]
                 if len(fitting_volume_paths) == 1:
-                    with fitting_volume_paths[0].open(mode="rb") as f:
+                    with _open_binary(fitting_volume_paths[0]) as f:
                         with ZipFile(f) as volume_layer_zipfile:
                             if len(volume_layer_zipfile.filelist) == 0:
                                 volume_path = None
@@ -686,7 +686,7 @@ class Annotation:
         assert len(nml_paths) == 1, (
             f"There must be exactly one nml file in the zip-file, but found {len(nml_paths)}."
         )
-        with nml_paths[0].open(mode="rb") as nml_f:
+        with _open_binary(nml_paths[0]) as nml_f:
             annotation = cls._load_from_nml(
                 nml_paths[0].stem, nml_f, possible_volume_paths=paths
             )

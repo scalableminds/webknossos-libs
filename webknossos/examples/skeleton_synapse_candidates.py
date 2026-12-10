@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from itertools import combinations
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 import webknossos as wk
 
@@ -26,8 +26,8 @@ def pairs_within_distance(
     pos_b: np.ndarray,
     max_distance: float,
 ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    pos_a_kdtree = cKDTree(pos_a)
-    pos_b_kdtree = cKDTree(pos_b)
+    pos_a_kdtree = KDTree(pos_a)
+    pos_b_kdtree = KDTree(pos_b)
     indexes = pos_a_kdtree.query_ball_tree(pos_b_kdtree, max_distance)
     for i in range(len(indexes)):
         for j in indexes[i]:

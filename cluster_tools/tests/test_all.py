@@ -334,8 +334,8 @@ def test_submit_with_pickle_paths(exc: cluster_tools.Executor) -> None:
             job_range = range(job_count)
 
             futures = []
-            for n in job_range:
-                output_path = Path(tmp_dir) / f"{n}.pickle"
+            output_paths = [Path(tmp_dir) / f"{n}.pickle" for n in job_range]
+            for n, output_path in zip(job_range, output_paths):
                 cfut_options = {"output_pickle_path": output_path}
                 with pytest.warns(DeprecationWarning, match="output_pickle_path"):
                     futures.append(
@@ -346,7 +346,8 @@ def test_submit_with_pickle_paths(exc: cluster_tools.Executor) -> None:
             for future, job_index in zip(futures, job_range):
                 assert future.result() == square(job_index)
 
-        assert output_path.exists(), "Output pickle file should exist."
+        for output_path in output_paths:
+            assert output_path.exists(), "Output pickle file should exist."
 
 
 class SqliteOutputStore(cluster_tools.OutputStore):

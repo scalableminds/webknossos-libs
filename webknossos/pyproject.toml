@@ -138,11 +138,15 @@ webknossos = "webknossos.cli.main:app"
 
 [tool.pyrefly]
 project-includes = ["webknossos", "tests", "examples", "script_collection"]
-# The generated protobuf module is typed by the .pyi file next to it.
-project-excludes = ["webknossos/proofreading/generated/*_pb2.py"]
+# The generated protobuf module is typed by the .pyi file next to it. That file is
+# still used for type information, but its generated code isn't checked.
+project-excludes = [
+    "webknossos/proofreading/generated/*_pb2.py",
+    "webknossos/proofreading/generated/*_pb2.pyi",
+]
 # cluster_tools is an editable install, which pyrefly does not resolve.
 search-path = [".", "stubs", "../cluster_tools"]
-preset = "legacy"
+preset = "default"
 ignore-missing-imports = ["*"]
 
 [tool.pyrefly.errors]
@@ -150,6 +154,9 @@ implicit-any-parameter = "error"
 incompatible-comparison = "error"
 unannotated-return = "error"
 unused-ignore = "error"
+# Subclasses that rename parameters or narrow mutable attributes; not fixed yet.
+bad-override-mutable-attribute = "ignore"
+bad-override-param-name = "ignore"
 
 [[tool.pyrefly.sub-config]]
 matches = "webknossos/dataset/_image_conversion/vendor/**"

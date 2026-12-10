@@ -19,7 +19,7 @@ def main() -> None:
     df = df.sort_index(axis="index").sort_index(axis="columns")
 
     year = 2021
-    has_logged_times_in_year = df.loc[:, year].sum(axis="columns") != 0
+    has_logged_times_in_year = df.loc[:, [year]].sum(axis="columns") != 0
 
     print(f"Logged User Times {year}:\n")
     print(df.loc[has_logged_times_in_year, year].to_markdown())

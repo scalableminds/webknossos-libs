@@ -99,14 +99,20 @@ line-ending = "auto"
 
 [tool.pyrefly]
 project-includes = ["cluster_tools", "tests"]
-preset = "legacy"
+preset = "default"
 ignore-missing-imports = ["*"]
+# The kubernetes client has no type hints, and the types pyrefly infers from its
+# code are wrong (e.g. every API call may return an ApplyResult).
+replace-imports-with-any = ["kubernetes", "kubernetes.*"]
 
 [tool.pyrefly.errors]
 implicit-any-parameter = "error"
 incompatible-comparison = "error"
 unannotated-return = "error"
 unused-ignore = "error"
+# Subclasses that rename parameters or narrow mutable attributes; not fixed yet.
+bad-override-mutable-attribute = "ignore"
+bad-override-param-name = "ignore"
 
 [tool.pytest.ini_options]
 markers = [

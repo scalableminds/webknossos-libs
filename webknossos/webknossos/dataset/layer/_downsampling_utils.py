@@ -352,9 +352,10 @@ def downsample_cube_job(
     (source_view, target_view, _i) = args
     source_mag = source_view.mag.to_vec3_int()
 
+    # Outside the try, since the error log below needs it.
+    target_bbox = target_view.normalized_bounding_box
     try:
         source_bbox = source_view.normalized_bounding_box
-        target_bbox = target_view.normalized_bounding_box
         num_channels = target_view.num_channels
         target_bbox_in_mag = target_bbox.in_mag(target_view.mag)
         shape = target_bbox_in_mag.size.to_tuple()

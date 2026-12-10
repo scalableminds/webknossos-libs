@@ -298,7 +298,8 @@ class WKWArray(BaseArray):
         header = self._wkw_dataset.header
         return ArrayInfo(
             data_format=self.data_format,
-            voxel_type=header.voxel_type,
+            # wkw stores the numpy scalar type (e.g. np.uint8), not a dtype.
+            voxel_type=np.dtype(header.voxel_type),
             compression_mode=header.block_type != wkw.Header.BLOCK_TYPE_RAW,
             chunk_shape=Vec3Int.full(header.block_len),
             shard_shape=Vec3Int.full(
@@ -345,7 +346,7 @@ class WKWArray(BaseArray):
                 wkw.Dataset.create(
                     str(path),
                     wkw.Header(
-                        voxel_type=array_info.voxel_type,
+                        voxel_type=np.dtype(array_info.voxel_type).type,
                         num_channels=array_info.bounding_box.size.c,
                         block_len=array_info.chunk_shape.x,
                         file_len=array_info.chunks_per_shard.x,

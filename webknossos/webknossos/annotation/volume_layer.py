@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from enum import Enum
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
-from typing import Any, cast
+from typing import IO, Any, cast
 from zipfile import ZIP_DEFLATED, ZipFile
 from zlib import Z_BEST_SPEED
 
@@ -69,6 +69,11 @@ _VOLUME_METADATA_FILE_NAMES = {
     ".zattrs",
     ".zgroup",
 }
+
+
+def _open_binary(path: ZipPath) -> IO[bytes]:
+    # zipp has no type hints, so its open() looks like it may return text in any mode.
+    return cast(IO[bytes], path.open(mode="rb"))
 
 
 class VolumeLayerEditMode(Enum):
@@ -176,7 +181,7 @@ class VolumeLayer:
         """Whether the volume layer zip contains any voxel data (chunks), not just metadata."""
         if self.zip is None:
             return False
-        with self.zip.open(mode="rb") as f:
+        with _open_binary(self.zip) as f:
             with ZipFile(f) as volume_layer_zipfile:
                 return any(
                     os.path.basename(name) not in _VOLUME_METADATA_FILE_NAMES
@@ -338,7 +343,7 @@ class VolumeLayer:
             "The dataset path must be a local path to export the volume layer."
         )
 
-        with self.zip.open(mode="rb") as f:
+        with _open_binary(self.zip) as f:
             data_zip = ZipFile(f)
             if self.data_format == DataFormat.WKW:
                 wrong_files = [
@@ -404,6 +409,10 @@ class VolumeLayer:
                 layer = cast(
                     SegmentationLayer,
                     dataset._add_existing_layer(layer_properties),
+                )
+            else:
+                raise ValueError(
+                    f"Exporting volume layers in the {self.data_format} format is not supported."
                 )
 
         if len(layer.mags) > 0:

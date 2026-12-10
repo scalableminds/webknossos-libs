@@ -118,11 +118,9 @@ class TiffSliceReader(SliceReader):
             # but store all frames contiguously at series.dataoffset. Reading them
             # via series.pages[i] fails for i > 0; use direct byte seeks instead.
             use_direct_seek = series.is_truncated and series.dataoffset is not None
-            if use_direct_seek:
-                frame_bytes = int(np.prod(self._shape)) * self._dtype.itemsize
-                raw_dtype = np.dtype(tiff.byteorder + self._dtype.str[1:])
-            else:
-                pages = series.pages
+            frame_bytes = int(np.prod(self._shape)) * self._dtype.itemsize
+            raw_dtype = np.dtype(tiff.byteorder + self._dtype.str[1:])
+            pages = series.pages
 
             for bundled_page_coords in (
                 product(*[range(self.sizes[axis]) for axis in bundled_page_axes])

@@ -522,7 +522,7 @@ class DM3(object):
         self._curGroupAtLevelX = [0 for x in range(MAXDEPTH)]
         self._curGroupNameAtLevelX = ["" for x in range(MAXDEPTH)]
         # - track current tag
-        self._curTagAtLevelX = ["" for x in range(MAXDEPTH)]
+        self._curTagAtLevelX = [0 for x in range(MAXDEPTH)]
         self._curTagName = ""
         # - open file for reading
         self._f = open(self._filename, "rb") if fileobj is None else fileobj

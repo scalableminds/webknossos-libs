@@ -233,8 +233,16 @@ class DaskExecutor(futures.Executor):
             )
         )
 
-        fut = self.client.submit(
-            partial(__fn, *args, **kwargs), pure=False, resources=self.job_resources
+        # distributed.Future is not a concurrent.futures.Future subclass, but it
+        # offers the same interface (result, exception, done, cancel,
+        # add_done_callback), which is all callers of this executor rely on.
+        fut = cast(
+            Future[_T],
+            self.client.submit(
+                partial(__fn, *args, **kwargs),
+                pure=False,
+                resources=self.job_resources,
+            ),
         )
 
         self.pending_futures.add(fut)

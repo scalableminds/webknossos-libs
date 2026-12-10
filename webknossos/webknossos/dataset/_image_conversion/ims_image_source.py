@@ -24,7 +24,7 @@ except ImportError as e:
 # leaves a half-built object whose __del__ raises AttributeError as an
 # unraisable exception. A class-level default makes close() a no-op instead.
 if not hasattr(_ImsReader, "hf"):
-    _ImsReader.hf = None
+    setattr(_ImsReader, "hf", None)
 
 
 def _read_ims_metadata_quietly(

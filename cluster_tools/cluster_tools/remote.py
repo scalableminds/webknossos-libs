@@ -53,16 +53,18 @@ def worker(
     else:
         workerid_with_idx = worker_id
 
+    input_file_name = executor.format_infile_name(cfut_dir, workerid_with_idx)
+    logging.debug(f"Trying to read: {input_file_name} (working dir: {os.getcwd()}")
+
+    # The output store comes from the input file, so a failure to read it cannot be
+    # reported there. It propagates and fails the job instead.
+    custom_main_path = get_custom_main_path(workerid, executor)
+    with open(input_file_name, "rb") as f:
+        unpickled_tuple = pickling.load(f, custom_main_path)
+        assert len(unpickled_tuple) == 5, "Unexpected encoding"
+        fun_and_metadata, args, kwargs, output_key, output_store = unpickled_tuple
+
     try:
-        input_file_name = executor.format_infile_name(cfut_dir, workerid_with_idx)
-        logging.debug(f"Trying to read: {input_file_name} (working dir: {os.getcwd()}")
-
-        custom_main_path = get_custom_main_path(workerid, executor)
-        with open(input_file_name, "rb") as f:
-            unpickled_tuple = pickling.load(f, custom_main_path)
-            assert len(unpickled_tuple) == 5, "Unexpected encoding"
-            fun_and_metadata, args, kwargs, output_key, output_store = unpickled_tuple
-
         if isinstance(fun_and_metadata, str):
             with open(fun_and_metadata, "rb") as function_file:
                 fun, meta_data = pickling.load(function_file, custom_main_path)

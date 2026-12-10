@@ -3,12 +3,12 @@ import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 
-import waitress
 from moto.moto_server.werkzeug_app import (
     DomainDispatcherApplication,
     create_backend_app,
 )
 from upath import UPath
+from waitress.server import create_server
 
 # Under pytest-xdist every worker runs in its own process and imports this
 # module separately, so deriving the shared paths and the moto port from the
@@ -46,7 +46,7 @@ def use_moto() -> Generator[None]:
     test suite makes.
     """
     app = DomainDispatcherApplication(create_backend_app)
-    server = waitress.create_server(app, host="127.0.0.1", port=S3_PORT, threads=8)
+    server = create_server(app, host="127.0.0.1", port=S3_PORT, threads=8)
 
     def run_server() -> None:
         try:

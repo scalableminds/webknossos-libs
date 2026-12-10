@@ -211,11 +211,18 @@ class Tree(nx.Graph):
 
     node_dict_factory = _NodeDict
 
+    # Set in __new__ (_id) and by networkx.Graph.__init__ via node_dict_factory (_node).
+    _id: int
+    _node: _NodeDict
+
+    # networkx declares the factories as plain callables, but these need self._node.
+    # pyrefly: ignore[bad-override]
     def adjlist_outer_dict_factory(self) -> _AdjDict:
         # self._node will already be available when this method is called, because networkx.Graph.__init__
         # sets up the nodes first and then the edges (i.e., adjacency list).
         return _AdjDict(node_dict=self._node)
 
+    # pyrefly: ignore[bad-override]
     def adjlist_inner_dict_factory(self) -> _AdjDict:
         return _AdjDict(node_dict=self._node)
 
@@ -270,6 +277,8 @@ class Tree(nx.Graph):
         """
         return self._node.get_node(node_id)
 
+    # Tree creates its nodes from positions instead of adding existing node objects.
+    # pyrefly: ignore[bad-override]
     def add_node(
         self,
         position: Vec3IntLike,
