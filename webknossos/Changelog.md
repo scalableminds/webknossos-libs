@@ -12,6 +12,26 @@ in the _Changed_ sections.
 
 Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
+## [5.3.2](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.2) - 2026-12-11
+[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.1...v5.3.2)
+
+### Fixed
+- Fixed several bugs in `VecInt` and `Vec3Int`. [#205](https://github.com/scalableminds/mono/pull/205)
+  - `VecInt.from_str` always raised. It now parses the `repr` of a vector or takes the axes as an argument.
+  - `VecInt.moveaxis` always raised.
+  - `prod()` and `NDBoundingBox.volume()` overflowed for large boxes.
+  - Arithmetic with numpy integers, such as `Vec3Int(1, 2, 3) * np.int64(2)`, raised.
+  - `Vec3Int("1,2,3")` returned `Vec3Int(1,1,1)`, and `Vec3Int.from_str` didn't accept negative values or spaces.
+  - `BoundingBox.from_points` truncated float points toward zero, so negative points could lie outside the box. It now floors them.
+- Comparing bounding boxes with different axes using `==` now returns `False` instead of raising a `ValueError`. [14888b6](https://github.com/scalableminds/webknossos-libs/commit/14888b679078df60fecca74d1c86953e1e70101c) ([mono#206](https://github.com/scalableminds/mono/pull/206))
+- Bounding boxes that compare equal now also have the same hash, regardless of their `color`, `is_visible` or channel axis. `NormalizedBoundingBox` is hashable again. [14888b6](https://github.com/scalableminds/webknossos-libs/commit/14888b679078df60fecca74d1c86953e1e70101c) ([mono#206](https://github.com/scalableminds/mono/pull/206))
+- `BoundingBox.from_checkpoint_name` now keeps negative coordinates. [14888b6](https://github.com/scalableminds/webknossos-libs/commit/14888b679078df60fecca74d1c86953e1e70101c) ([mono#206](https://github.com/scalableminds/mono/pull/206))
+- `NormalizedBoundingBox.to_wkw_dict` no longer raises an `IndexError` for an `axisOrder` that doesn't start at 0 or has gaps, e.g. `{"x": 1, "y": 2, "z": 3}`. [14888b6](https://github.com/scalableminds/webknossos-libs/commit/14888b679078df60fecca74d1c86953e1e70101c) ([mono#206](https://github.com/scalableminds/mono/pull/206))
+- Writing to Zarr and Zarr3 layers no longer grows memory by ~33 KB per write with tensorstore 0.1.87. Writing many chunks one by one, e.g. when editing large volume annotations, could exhaust the RAM. [342aa15](https://github.com/scalableminds/webknossos-libs/commit/342aa1578f8668cfa8658b01ac5f394cb58ecff0) ([mono#242](https://github.com/scalableminds/mono/pull/242))
+- `--job-resources` in `key=value` format no longer turns dashes in keys into underscores. SLURM options with a dash, such as `cpus-per-task=4`, were passed to `sbatch` as `--cpus_per_task=4`, which it rejected. In `slurm+batching`, the batch size can be given as `batch-size` or `batch_size`, in both formats. For `kubernetes`, dashes in keys are still turned into underscores. [39693d1](https://github.com/scalableminds/webknossos-libs/commit/39693d117e0153a90dc43a3274115d2bf265269d) ([mono#275](https://github.com/scalableminds/mono/pull/275))
+- `Annotation.download_mesh` and `RemoteSegmentationLayer.download_mesh` no longer load the whole STL into memory before writing it to disk. Downloading a 300 MiB mesh now needs a few MiB of memory instead of about 680 MiB. [a89bfc1](https://github.com/scalableminds/webknossos-libs/commit/a89bfc11edfc8cefd5de92822bf1f9c8f8cfbe5b) ([mono#287](https://github.com/scalableminds/mono/pull/287))
+
+
 ## [5.3.1](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.1) - 2026-12-04
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.0...v5.3.1)
 
