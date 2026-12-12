@@ -335,7 +335,6 @@ def test_slurm_number_of_submitted_jobs() -> None:
         assert executor.get_number_of_submitted_jobs() == 0
 
 
-@pytest.mark.requires_modified_slurm_config
 def test_slurm_batching_submits_one_array_job() -> None:
     cfut_dir = "./test_batching_array_dir"
     if os.path.exists(cfut_dir):
@@ -359,6 +358,7 @@ def test_slurm_batching_submits_one_array_job() -> None:
     assert sorted(job_id.split("_")[1] for job_id in log_job_ids) == ["0", "1", "2"]
 
 
+@pytest.mark.requires_modified_slurm_config
 def test_slurm_max_array_size() -> None:
     expected_max_array_size = 2
 

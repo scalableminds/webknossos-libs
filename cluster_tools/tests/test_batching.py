@@ -132,6 +132,7 @@ def test_map_to_futures_submits_one_slurm_array_job(
     monkeypatch.setattr(slurm.SlurmExecutor, "get_pending_tasks", lambda _: [])
     monkeypatch.setenv("SLURM_MAX_ARRAY_SIZE", "1000")
     monkeypatch.setenv("SLURM_MAX_SUBMIT_JOBS", "1000")
+    monkeypatch.setenv("SLURM_MAX_RUNNING_SIZE", "2")
     _RecordingSubmitThread.scripts = []
 
     slurm_executor = slurm.SlurmExecutor(cfut_dir=str(tmp_path / ".cfut"))
@@ -140,8 +141,9 @@ def test_map_to_futures_submits_one_slurm_array_job(
     finally:
         slurm_executor.shutdown(wait=False, cancel_futures=True)
 
+    # The running-task limit applies to the batches.
     (script,) = _RecordingSubmitThread.scripts
-    assert "#SBATCH --array=0-2" in script.splitlines()
+    assert "#SBATCH --array=0-2%2" in script.splitlines()
 
 
 def test_map_chunksize_raises() -> None:
