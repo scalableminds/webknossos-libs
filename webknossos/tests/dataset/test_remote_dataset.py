@@ -1,5 +1,6 @@
 import itertools
 import pickle
+import warnings
 from collections.abc import Iterable, Iterator
 from unittest.mock import MagicMock, patch
 
@@ -1376,3 +1377,62 @@ def test_storage_credentials_repr_hides_secret() -> None:
     )
     assert "access-key-id" in repr(credentials)
     assert "secret-key" not in repr(credentials)
+
+
+@pytest.mark.parametrize(
+    ("annotation_id_or_url", "expected_url", "expected_token"),
+    [
+        ("6114d9410100009f0096c640", "http://current.wk.host", "current_token"),
+        (
+            "http://current.wk.host/annotations/6114d9410100009f0096c640",
+            "http://current.wk.host",
+            "current_token",
+        ),
+        (
+            "https://other.wk.host/annotations/6114d9410100009f0096c640",
+            "https://other.wk.host",
+            None,
+        ),
+        ("https://other.wk.host/links/abc", "https://other.wk.host", None),
+        (
+            "https://other.wk.host/annotations/6114d9410100009f0096c640?token=abc#1,2,3",
+            "https://other.wk.host",
+            "abc",
+        ),
+        ("https://other.wk.host/links/token", "https://other.wk.host", "abc"),
+    ],
+)
+def test_parse_remote_uses_annotation_server(
+    annotation_id_or_url: str, expected_url: str, expected_token: str | None
+) -> None:
+    def fake_resolve_short_link(url: str) -> str:
+        if url == "https://other.wk.host/links/abc":
+            return "https://other.wk.host/annotations/6114d9410100009f0096c640"
+        if url == "https://other.wk.host/links/token":
+            return (
+                "https://other.wk.host/annotations/6114d9410100009f0096c640?token=abc"
+            )
+        return url
+
+    annotation = MagicMock(
+        dataset_id="dataset_id", annotation_id="6114d9410100009f0096c640"
+    )
+    with (
+        webknossos_context(url="http://current.wk.host", token="current_token"),
+        patch.object(Annotation, "download", return_value=annotation),
+        patch(
+            "webknossos.client._resolve_short_link.resolve_short_link",
+            side_effect=fake_resolve_short_link,
+        ),
+        warnings.catch_warnings(),
+    ):
+        warnings.simplefilter("ignore")
+        context_manager, dataset_id, annotation_id, _ = RemoteDataset._parse_remote(
+            annotation_id_or_url=annotation_id_or_url, caller="open"
+        )
+        with context_manager:
+            context = _get_context()
+    assert dataset_id == "dataset_id"
+    assert annotation_id == "6114d9410100009f0096c640"
+    assert context.url == expected_url
+    assert context.token == expected_token

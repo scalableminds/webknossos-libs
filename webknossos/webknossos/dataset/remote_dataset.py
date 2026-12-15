@@ -1511,12 +1511,15 @@ class RemoteDataset(AbstractDataset[RemoteLayer, RemoteSegmentationLayer]):
         `caller` is the public method name, used in error messages.
         """
         from .. import Annotation
+        from ..annotation.annotation import _ANNOTATION_URL_REGEX
         from ..client._resolve_short_link import resolve_short_link
         from ..client.context import _get_context, webknossos_context
 
         current_context = _get_context()
 
         if annotation_id_or_url is not None:
+            annotation_id_or_url = resolve_short_link(annotation_id_or_url)
+            annotation_url_match = _ANNOTATION_URL_REGEX.match(annotation_id_or_url)
             annotation = Annotation.download(
                 annotation_id_or_url,
                 webknossos_url=webknossos_url,
@@ -1528,6 +1531,14 @@ class RemoteDataset(AbstractDataset[RemoteLayer, RemoteSegmentationLayer]):
                 )
             dataset_id = annotation.dataset_id
             annotation_id = annotation.annotation_id
+            if annotation_url_match is not None:
+                # The dataset lives on the server the annotation was downloaded from.
+                webknossos_url = annotation_url_match.group("webknossos_url")
+                # Links to public annotations of private datasets carry the
+                # dataset's sharing token.
+                sharing_token = sharing_token or annotation_url_match.group(
+                    "sharing_token"
+                )
         else:
             annotation_id = None
 

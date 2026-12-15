@@ -1380,7 +1380,8 @@ _ANNOTATION_URL_REGEX = re.compile(
     r"^(?P<webknossos_url>https?://.*)/annotations/"
     + rf"((?P<annotation_type>{'|'.join(i.value for i in AnnotationType.__members__.values())})/)?"
     + r"(?P<annotation_id>[0-9A-Fa-f]+)"
-    + r"(?:[?#].*)?$"
+    + r"(?:\?token=(?P<sharing_token>[^#&]*))?"
+    + r"(?:[?#&].*)?$"
 )
 
 
