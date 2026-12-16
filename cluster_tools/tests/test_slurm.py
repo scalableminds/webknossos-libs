@@ -40,8 +40,11 @@ def allocate(duration: float, num_bytes: int) -> int:
 logging.basicConfig()
 
 
-def expect_fork() -> bool:
-    assert mp.get_start_method() == "fork"
+def expect_default_start_method() -> bool:
+    # Python 3.14 made forkserver the default on Linux.
+    assert mp.get_start_method() == (
+        "forkserver" if sys.version_info >= (3, 14) else "fork"
+    )
     return True
 
 
@@ -49,7 +52,7 @@ def test_map_with_spawn() -> None:
     with cluster_tools.get_executor(
         "slurm", max_workers=5, start_method="spawn"
     ) as executor:
-        assert executor.submit(expect_fork).result(), (
+        assert executor.submit(expect_default_start_method).result(), (
             "Slurm should ignore provided start_method"
         )
 

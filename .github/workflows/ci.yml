@@ -59,9 +59,10 @@ jobs:
             docker logs "$name"
           done
       - name: Install UV dependencies
+        # Without UV_PYTHON, the containers' uv installs the newest Python it knows.
         run: |
           for name in "slurmctld" "c1" "c2"; do
-            docker exec -w /cluster_tools "$name" bash -c "uv sync --frozen"
+            docker exec -w /cluster_tools -e UV_PYTHON=${{ matrix.python-version }} "$name" bash -c "uv sync --frozen"
           done
       - name: "Run Tests (test_all, test_slurm) without modified slurm.conf"
         run: |
