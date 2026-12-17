@@ -6,7 +6,7 @@ import re
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future
 from functools import lru_cache
 from typing import (
@@ -75,6 +75,8 @@ SLURM_SRUN_NON_INHERITED_RESOURCE_KEYS = {
 }
 
 SLURM_QUEUE_CHECK_INTERVAL = 1 if "pytest" in sys.modules else 60
+# Keeps the sacct command line short.
+SACCT_MAX_JOB_IDS_PER_CALL = 500
 
 T = TypeVar("T", bound=Callable[..., Any])
 
@@ -414,6 +416,87 @@ class SlurmExecutor(ClusterExecutor):
             )
             return "ignore"
 
+        return self._classify_job_states(job_id_with_index, job_states)
+
+    def check_job_states(
+        self, job_ids_with_index: Sequence[str]
+    ) -> dict[str, Literal["failed", "ignore", "completed"]]:
+        # One squeue call for all jobs, and sacct only for the jobs that slurmctld
+        # no longer knows, so that the cost per polling cycle doesn't grow with the
+        # number of running jobs.
+        if len(job_ids_with_index) == 0:
+            return {}
+
+        job_states = self._query_squeue_job_states(job_ids_with_index)
+        unknown_job_ids = [
+            job_id for job_id in job_ids_with_index if job_id not in job_states
+        ]
+        if unknown_job_ids:
+            job_states.update(self._query_sacct_job_states(unknown_job_ids))
+            unknown_job_ids = [
+                job_id for job_id in unknown_job_ids if job_id not in job_states
+            ]
+        if unknown_job_ids:
+            logging.error(
+                f"Couldn't determine the state of {len(unknown_job_ids)} jobs with squeue or sacct "
+                f"(e.g. {', '.join(unknown_job_ids[:5])}). Continuing to poll for output files. "
+                "This could be an indicator for failed jobs which were already cleaned up from the slurm db. "
+                "If this is the case, the process will hang forever."
+            )
+
+        return {
+            job_id: (
+                self._classify_job_states(job_id, job_states[job_id])
+                if job_id in job_states
+                else "ignore"
+            )
+            for job_id in job_ids_with_index
+        }
+
+    @staticmethod
+    def _query_squeue_job_states(
+        job_ids_with_index: Sequence[str],
+    ) -> dict[str, list[str]]:
+        # Array tasks are queried through their array job id. -r prints one line
+        # per array task (`<array job id>_<index> <state>`), -h hides the header.
+        job_ids = sorted({job_id.split("_", 1)[0] for job_id in job_ids_with_index})
+        stdout, _, exit_code = call(
+            f"squeue -j {','.join(job_ids)} -r -h --states=all --format='%i %T'"
+        )
+        if exit_code != 0:
+            return {}
+
+        job_states: dict[str, list[str]] = {}
+        for line in stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                job_states[parts[0]] = [parts[1]]
+        return job_states
+
+    @staticmethod
+    def _query_sacct_job_states(
+        job_ids_with_index: Sequence[str],
+    ) -> dict[str, list[str]]:
+        # Includes the states of all job steps (e.g. `.batch`), as `check_job_state` does.
+        job_states: dict[str, list[str]] = {}
+        for start in range(0, len(job_ids_with_index), SACCT_MAX_JOB_IDS_PER_CALL):
+            job_ids = job_ids_with_index[start : start + SACCT_MAX_JOB_IDS_PER_CALL]
+            stdout, _, exit_code = call(
+                f"sacct -j {','.join(job_ids)} -o JobID,State -P -n"
+            )
+            if exit_code != 0:
+                continue
+            for line in stdout.splitlines():
+                if "|" not in line:
+                    continue
+                job_id, state = line.split("|", 1)
+                job_states.setdefault(job_id.split(".", 1)[0], []).append(state)
+        return job_states
+
+    @staticmethod
+    def _classify_job_states(
+        job_id_with_index: str, job_states: list[str]
+    ) -> Literal["failed", "ignore", "completed"]:
         def matches_states(slurm_states: list[str]) -> bool:
             return len(list(set(job_states) & set(slurm_states))) > 0
 

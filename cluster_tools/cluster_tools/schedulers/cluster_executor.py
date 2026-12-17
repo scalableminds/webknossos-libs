@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 from abc import abstractmethod
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent import futures
 from concurrent.futures import Future
 from functools import partial
@@ -302,6 +302,16 @@ class ClusterExecutor(futures.Executor):
         self, job_id_with_index: str
     ) -> Literal["failed", "ignore", "completed"]:
         pass
+
+    def check_job_states(
+        self, job_ids_with_index: Sequence[str]
+    ) -> dict[str, Literal["failed", "ignore", "completed"]]:
+        """Returns the state of several jobs. Executors can override this to query
+        the scheduler once for all jobs instead of once per job."""
+        return {
+            job_id_with_index: self.check_job_state(job_id_with_index)
+            for job_id_with_index in job_ids_with_index
+        }
 
     @staticmethod
     @abstractmethod
