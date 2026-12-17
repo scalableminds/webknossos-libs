@@ -1,4 +1,5 @@
 import atexit
+import contextlib
 import copy
 import logging
 import math
@@ -30,6 +31,12 @@ from cluster_tools._utils.output_wait_thread import OutputWaitThread
 from cluster_tools._utils.reflection import (
     file_path_to_absolute_module,
     get_function_name,
+)
+from cluster_tools._utils.sharding import (
+    SHARD_SIZE_ENV_VAR,
+    get_shard_dir,
+    get_shard_size,
+    write_file_in_shard,
 )
 from cluster_tools._utils.string_ import random_string
 from cluster_tools._utils.tailf import Tail
@@ -83,6 +90,9 @@ class ClusterExecutor(futures.Executor):
     # We keep a lock to guard critical parts against race conditions when being called from multiple threads
     _state_lock: threading.Lock = threading.Lock()
 
+    # Whether the executor supports sharding the cfut directory via CFUT_SHARD_SIZE.
+    supports_sharding: bool = False
+
     def __init__(
         self,
         debug: bool = False,
@@ -107,6 +117,12 @@ class ClusterExecutor(futures.Executor):
                 default log file name. If the caller sets up file logging, this log file name should be adapted,
                 for example, by adding a .mylog suffix. Cannot be specified together with `logging_config`.
         """
+        if get_shard_size() > 0 and not self.supports_sharding:
+            raise ValueError(
+                f"The environment variable {SHARD_SIZE_ENV_VAR} is set, but "
+                f"{type(self).__name__} does not support sharding the cfut directory. "
+                f"Please unset {SHARD_SIZE_ENV_VAR}."
+            )
         self.debug = debug
         self.job_resources = job_resources
         self.additional_setup_lines = additional_setup_lines or []
@@ -115,6 +131,11 @@ class ClusterExecutor(futures.Executor):
             cfut_dir if cfut_dir is not None else os.getenv("CFUT_DIR", ".cfut")
         )
         self.files_to_clean_up: list[str] = []
+        # Shard directories to remove on clean up if they are empty.
+        self._created_shard_dirs: set[str] = set()
+        # Tasks of all map_to_futures calls are numbered consecutively for sharding.
+        self._next_task_number = 0
+        self._task_numbers: dict[str, int] = {}
         self.output_store = (
             FileOutputStore(self.cfut_dir) if output_store is None else output_store
         )
@@ -326,6 +347,7 @@ class ClusterExecutor(futures.Executor):
         workerid: str,
         job_count: int | None = None,
         job_name: str | None = None,
+        shard_offset: int = 0,
     ) -> tuple[list[Future[str]], list[tuple[int, int]]]:
         """Start job(s) with the given worker ID and return IDs
         identifying the new job(s). The job should run ``python -m
@@ -337,6 +359,7 @@ class ClusterExecutor(futures.Executor):
             job_name=self.job_name if self.job_name is not None else job_name,
             additional_setup_lines=self.additional_setup_lines,
             job_count=job_count,
+            shard_offset=shard_offset,
         )
 
         # Since not all jobs may be submitted immediately, cluster executors return
@@ -355,17 +378,22 @@ class ClusterExecutor(futures.Executor):
         job_name: str | None = None,
         additional_setup_lines: list[str] | None = None,
         job_count: int | None = None,
+        shard_offset: int = 0,
     ) -> tuple[list[Future[str]], list[tuple[int, int]]]:
-        pass
+        """`shard_offset` is the task number of the first job, used for sharding."""
 
-    def _maybe_mark_logs_for_cleanup(self, jobid: str) -> None:
+    def _maybe_mark_logs_for_cleanup(
+        self, jobid: str, task_number: int | None = None
+    ) -> None:
         """Given a job ID as returned by _start, perform any necessary
         cleanup after the job has finished.
         """
         if self.keep_logs:
             return
 
-        log_path = self.format_log_file_path(self.cfut_dir, jobid)
+        log_path = self.format_log_file_path(
+            self.cfut_dir, jobid, task_number=task_number
+        )
         self.files_to_clean_up.append(log_path)
 
     @staticmethod
@@ -375,10 +403,15 @@ class ClusterExecutor(futures.Executor):
 
     @classmethod
     def format_log_file_path(
-        cls, cfut_dir: str, job_id_with_index: str, suffix: str = ".stdout"
+        cls,
+        cfut_dir: str,
+        job_id_with_index: str,
+        suffix: str = ".stdout",
+        task_number: int | None = None,
     ) -> str:
         return os.path.join(
-            cfut_dir, cls.format_log_file_name(job_id_with_index, suffix)
+            get_shard_dir(cfut_dir, task_number),
+            cls.format_log_file_name(job_id_with_index, suffix),
         )
 
     @classmethod
@@ -396,8 +429,37 @@ class ClusterExecutor(futures.Executor):
         return os.path.join(cfut_dir, file_name)
 
     @staticmethod
-    def format_infile_name(cfut_dir: str, job_id: str) -> str:
-        return os.path.join(cfut_dir, f"cfut.in.{job_id}.pickle")
+    def format_infile_name(
+        cfut_dir: str, job_id: str, task_number: int | None = None
+    ) -> str:
+        return os.path.join(
+            get_shard_dir(cfut_dir, task_number), f"cfut.in.{job_id}.pickle"
+        )
+
+    def _ensure_shard_dir(self, directory: str) -> None:
+        """Creates a shard directory (and its parents) and remembers it for the clean up."""
+        os.makedirs(directory, exist_ok=True)
+        self._created_shard_dirs.add(directory)
+
+    def _write_cfut_file(self, path: str, data: bytes, *, sharded: bool) -> None:
+        if sharded:
+            self._created_shard_dirs.add(os.path.dirname(path))
+            write_file_in_shard(path, data)
+        else:
+            with open(path, "wb") as f:
+                f.write(data)
+
+    def _reserve_task_numbers(self, count: int) -> int:
+        """Returns the task number of the first of `count` consecutive tasks."""
+        with self.jobs_lock:
+            first_task_number = self._next_task_number
+            self._next_task_number += count
+        return first_task_number
+
+    def _default_output_key(self, job_id: str, task_number: int) -> str:
+        if isinstance(self.output_store, FileOutputStore):
+            return self.output_store.default_key(job_id, task_number=task_number)
+        return self.output_store.default_key(job_id)
 
     def get_python_executable(self) -> str:
         return sys.executable
@@ -409,6 +471,7 @@ class ClusterExecutor(futures.Executor):
             assert job_info != NOT_YET_SUBMITTED_STATE
 
             fut, workerid, output_key, should_keep_output = job_info
+            task_number = self._task_numbers.pop(jobid, None)
 
             if not self.jobs:
                 self.jobs_empty_cond.notify_all()
@@ -438,7 +501,7 @@ class ClusterExecutor(futures.Executor):
                 [
                     "Job submission/execution failed.",
                     reason or "",
-                    f"Please look into the log file at {self.format_log_file_path(self.cfut_dir, jobid)}.",
+                    f"Please look into the log file at {self.format_log_file_path(self.cfut_dir, jobid, task_number=task_number)}.",
                 ]
             )
         else:
@@ -475,10 +538,12 @@ class ClusterExecutor(futures.Executor):
 
         # Clean up communication files.
 
-        infile_name = self.format_infile_name(self.cfut_dir, workerid)
+        infile_name = self.format_infile_name(
+            self.cfut_dir, workerid, task_number=task_number
+        )
         self.files_to_clean_up.append(infile_name)
 
-        self._maybe_mark_logs_for_cleanup(jobid)
+        self._maybe_mark_logs_for_cleanup(jobid, task_number=task_number)
 
     def ensure_not_shutdown(self) -> None:
         if self.is_shutting_down:
@@ -563,20 +628,34 @@ class ClusterExecutor(futures.Executor):
     def get_jobid_with_index(cls, jobid: str | int, index: int) -> str:
         return f"{jobid}_{index}"
 
-    def get_function_and_metadata_pickle_path(self, workerid: str) -> str:
+    def get_function_and_metadata_pickle_path(
+        self, workerid: str, task_number: int | None = None
+    ) -> str:
         return self.format_infile_name(
             self.cfut_dir,
             self.get_workerid_with_index(workerid, "function-and-metadata"),
+            task_number=task_number,
         )
 
     @staticmethod
-    def get_main_meta_path(cfut_dir: str, workerid: str) -> str:
-        return os.path.join(cfut_dir, f"cfut.main_path.{workerid}.txt")
+    def get_main_meta_path(
+        cfut_dir: str, workerid: str, task_number: int | None = None
+    ) -> str:
+        return os.path.join(
+            get_shard_dir(cfut_dir, task_number), f"cfut.main_path.{workerid}.txt"
+        )
 
-    def store_main_path_to_meta_file(self, workerid: str) -> None:
-        main_meta_path = self.get_main_meta_path(self.cfut_dir, workerid)
-        with open(main_meta_path, "w", encoding="utf-8") as file:
-            file.write(file_path_to_absolute_module(sys.argv[0]))
+    def store_main_path_to_meta_file(
+        self, workerid: str, task_number: int | None = None
+    ) -> None:
+        main_meta_path = self.get_main_meta_path(
+            self.cfut_dir, workerid, task_number=task_number
+        )
+        self._write_cfut_file(
+            main_meta_path,
+            file_path_to_absolute_module(sys.argv[0]).encode("utf-8"),
+            sharded=task_number is not None and get_shard_size() > 0,
+        )
         self.files_to_clean_up.append(main_meta_path)
 
     def map_to_futures(
@@ -600,21 +679,28 @@ class ClusterExecutor(futures.Executor):
 
         futs_with_output_keys = []
         workerid = random_string()
+        shard_size = get_shard_size()
+        # The files of the call are sharded by the task numbers shard_offset + index.
+        shard_offset = self._reserve_task_numbers(len(args))
 
         pickled_function_and_metadata_path = self.get_function_and_metadata_pickle_path(
-            workerid
+            workerid, task_number=shard_offset
         )
         self.files_to_clean_up.append(pickled_function_and_metadata_path)
-        with open(pickled_function_and_metadata_path, "wb") as file:
-            pickling.dump((fn, self.metadata), file)
-        self.store_main_path_to_meta_file(workerid)
+        self._write_cfut_file(
+            pickled_function_and_metadata_path,
+            pickling.dumps((fn, self.metadata)),
+            sharded=shard_size > 0,
+        )
+        self.store_main_path_to_meta_file(workerid, task_number=shard_offset)
 
         for index, arg in enumerate(args):
             fut = self.create_enriched_future()
             workerid_with_index = self.get_workerid_with_index(workerid, index)
+            task_number = shard_offset + index
 
             output_key = (
-                self.output_store.default_key(workerid_with_index)
+                self._default_output_key(workerid_with_index, task_number)
                 if key_getter is None
                 else key_getter(arg)
             )
@@ -629,10 +715,19 @@ class ClusterExecutor(futures.Executor):
                     self.output_store,
                 )
             )
-            infile_name = self.format_infile_name(self.cfut_dir, workerid_with_index)
-
-            with open(infile_name, "wb") as f:
-                f.write(serialized_function_info)
+            infile_name = self.format_infile_name(
+                self.cfut_dir, workerid_with_index, task_number=task_number
+            )
+            if (
+                shard_size > 0
+                and key_getter is None
+                and isinstance(self.output_store, FileOutputStore)
+            ):
+                # Created by the worker, removed on clean up if empty.
+                self._created_shard_dirs.add(os.path.dirname(output_key))
+            self._write_cfut_file(
+                infile_name, serialized_function_info, sharded=shard_size > 0
+            )
 
             futs_with_output_keys.append((fut, output_key))
 
@@ -648,7 +743,9 @@ class ClusterExecutor(futures.Executor):
 
         job_count = len(args)
         job_name = get_function_name(fn)
-        jobids_futures, job_index_ranges = self._start(workerid, job_count, job_name)
+        jobids_futures, job_index_ranges = self._start(
+            workerid, job_count, job_name, shard_offset=shard_offset
+        )
 
         number_of_batches = len(jobids_futures)
         for batch_index, (jobid_future, (job_index_start, job_index_end)) in enumerate(
@@ -662,6 +759,7 @@ class ClusterExecutor(futures.Executor):
                     should_keep_output,
                     job_index_start,
                     f"{batch_index + 1}/{number_of_batches}",
+                    shard_offset=shard_offset,
                 )
             )
 
@@ -675,6 +773,8 @@ class ClusterExecutor(futures.Executor):
         job_index_offset: int,
         batch_description: str,
         jobid_future: Future[str],
+        *,
+        shard_offset: int = 0,
     ) -> None:
         jobid = jobid_future.result()
         if self.debug:
@@ -704,6 +804,7 @@ class ClusterExecutor(futures.Executor):
                     output_key,
                     should_keep_output,
                 )
+                self._task_numbers[jobid_with_index] = shard_offset + job_index
 
             # Thread will wait for it to finish.
             self.wait_thread.waitFor(output_key, jobid_with_index)
@@ -752,6 +853,12 @@ class ClusterExecutor(futures.Executor):
                     f"Could not delete file during clean up. Path: {file_to_clean_up} Exception: {exc}. Continuing..."
                 )
         self.files_to_clean_up = []
+        # Remove shard directories that are empty now. Directories that still contain
+        # files (e.g. kept logs or files of a concurrent run) are left alone.
+        created_shard_dirs, self._created_shard_dirs = self._created_shard_dirs, set()
+        for shard_dir in sorted(created_shard_dirs, reverse=True):
+            with contextlib.suppress(OSError):
+                os.rmdir(shard_dir)
         self._deregister_shutdown_hook(self.handle_kill)
 
     # pyrefly: ignore[bad-override]

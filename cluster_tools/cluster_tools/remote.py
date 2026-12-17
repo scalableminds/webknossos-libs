@@ -7,6 +7,7 @@ import traceback
 from typing import Any
 
 from cluster_tools._utils import pickling
+from cluster_tools._utils.sharding import get_shard_offset
 from cluster_tools.schedulers.cluster_executor import ClusterExecutor
 from cluster_tools.schedulers.kube import KubernetesExecutor
 from cluster_tools.schedulers.pbs import PBSExecutor
@@ -28,9 +29,13 @@ def format_remote_exc() -> str:
     return "".join(traceback.format_exception(typ, value, tb))
 
 
-def get_custom_main_path(workerid: str, executor: type[ClusterExecutor]) -> str | None:
+def get_custom_main_path(
+    workerid: str, executor: type[ClusterExecutor], task_number: int | None = None
+) -> str | None:
     custom_main_path = None
-    main_meta_path = executor.get_main_meta_path(cfut_dir, workerid)
+    main_meta_path = executor.get_main_meta_path(
+        cfut_dir, workerid, task_number=task_number
+    )
     if os.path.exists(main_meta_path):
         with open(main_meta_path, encoding="utf-8") as file:
             custom_main_path = file.read()
@@ -46,19 +51,27 @@ def worker(
 ) -> None:
     """Called to execute a job on a remote host."""
 
+    # Task numbers of this task and of the first task of its call, for sharding.
+    task_number: int | None = None
+    call_task_number: int | None = None
     if job_array_index is not None:
-        workerid_with_idx = (
-            worker_id + "_" + str(int(job_array_index_offset) + job_array_index)
-        )
+        job_index = int(job_array_index_offset) + job_array_index
+        workerid_with_idx = worker_id + "_" + str(job_index)
+        call_task_number = get_shard_offset()
+        task_number = call_task_number + job_index
     else:
         workerid_with_idx = worker_id
 
-    input_file_name = executor.format_infile_name(cfut_dir, workerid_with_idx)
+    input_file_name = executor.format_infile_name(
+        cfut_dir, workerid_with_idx, task_number=task_number
+    )
     logging.debug(f"Trying to read: {input_file_name} (working dir: {os.getcwd()}")
 
     # The output store comes from the input file, so a failure to read it cannot be
     # reported there. It propagates and fails the job instead.
-    custom_main_path = get_custom_main_path(workerid, executor)
+    custom_main_path = get_custom_main_path(
+        workerid, executor, task_number=call_task_number
+    )
     with open(input_file_name, "rb") as f:
         unpickled_tuple = pickling.load(f, custom_main_path)
         assert len(unpickled_tuple) == 5, "Unexpected encoding"
@@ -71,7 +84,7 @@ def worker(
         else:
             fun, meta_data = fun_and_metadata
 
-        setup_logging(meta_data, executor, cfut_dir)
+        setup_logging(meta_data, executor, cfut_dir, task_number=task_number)
 
         logging.info(
             f"Job computation started (jobid={executor.get_current_job_id()}, workerid_with_idx={workerid_with_idx})."
@@ -101,14 +114,17 @@ def worker(
 
 
 def setup_logging(
-    meta_data: dict[str, Any], executor: type[ClusterExecutor], cfut_dir: str
+    meta_data: dict[str, Any],
+    executor: type[ClusterExecutor],
+    cfut_dir: str,
+    task_number: int | None = None,
 ) -> None:
     if "logging_setup_fn" in meta_data:
         logging.debug("Using supplied logging_setup_fn to setup logging.")
         job_id_string = executor.get_job_id_string()
         # Leave the log file suffix so the caller can add their own suffix
         log_file_path = executor.format_log_file_path(
-            cfut_dir, job_id_string, suffix=""
+            cfut_dir, job_id_string, suffix="", task_number=task_number
         )
         meta_data["logging_setup_fn"](log_file_path)
     else:

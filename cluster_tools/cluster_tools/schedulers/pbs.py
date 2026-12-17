@@ -115,6 +115,7 @@ class PBSExecutor(ClusterExecutor):
         job_name: str | None = None,
         additional_setup_lines: list[str] | None = None,
         job_count: int | None = None,
+        shard_offset: int = 0,  # noqa: ARG002 Sharding is not supported
     ) -> tuple[list[Future[str]], list[tuple[int, int]]]:
         """Starts a PBS job that runs the specified shell command line."""
         if additional_setup_lines is None:

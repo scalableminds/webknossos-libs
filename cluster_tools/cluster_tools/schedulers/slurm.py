@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import shlex
 import sys
 import threading
 import time
@@ -17,6 +18,13 @@ from typing import (
 )
 
 from cluster_tools._utils.call import call, chcall
+from cluster_tools._utils.sharding import (
+    SHARD_DIR_PRINTF_FORMAT,
+    SHARD_OFFSET_ENV_VAR,
+    SHARD_SIZE_ENV_VAR,
+    get_shard_dirs_for_task_range,
+    get_shard_size,
+)
 from cluster_tools._utils.string_ import random_string
 from cluster_tools.schedulers.cluster_executor import (
     NOT_YET_SUBMITTED_STATE,
@@ -90,6 +98,8 @@ def cache_in_production(func: T) -> T:
 
 
 class SlurmExecutor(ClusterExecutor):
+    supports_sharding = True
+
     def __init__(
         self,
         debug: bool = False,
@@ -306,12 +316,34 @@ class SlurmExecutor(ClusterExecutor):
             thread for thread in self.submit_threads if thread.is_alive()
         ]
 
+    def _get_sharded_log_redirect_lines(
+        self, shard_size: int, first_task_number: int
+    ) -> list[str]:
+        """Script lines which redirect the output of an array task into its log shard.
+
+        `first_task_number` is the task number of the array task with index 0.
+        """
+        log_file_name = self.format_log_file_name(
+            "${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
+        )
+        return [
+            f"CFUT_LOG_DIR={shlex.quote(self.cfut_dir)}/$(printf '{SHARD_DIR_PRINTF_FORMAT}' "
+            f"$((({first_task_number} + SLURM_ARRAY_TASK_ID) / {shard_size})))",
+            f'CFUT_LOG_FILE="${{CFUT_LOG_DIR}}/{log_file_name}"',
+            # A failing redirect would terminate the job without any log. The shard
+            # directory may be removed concurrently while it is empty, so retry until
+            # the log file exists in it.
+            'for _ in 1 2 3 4 5; do mkdir -p "${CFUT_LOG_DIR}" && : >> "${CFUT_LOG_FILE}" && break; done',
+            'exec > "${CFUT_LOG_FILE}" 2>&1',
+        ]
+
     def inner_submit(
         self,
         cmdline: str,
         job_name: str | None = None,
         additional_setup_lines: list[str] | None = None,
         job_count: int | None = None,
+        shard_offset: int = 0,
     ) -> tuple[list[Future[str]], list[tuple[int, int]]]:
         """Starts a Slurm job that runs the specified shell command line."""
         if additional_setup_lines is None:
@@ -334,6 +366,7 @@ class SlurmExecutor(ClusterExecutor):
             " " + " ".join(srun_resource_args) if srun_resource_args else ""
         )
 
+        shard_size = get_shard_size()
         max_array_size = self.get_max_array_size()
         max_submit_jobs = self.get_max_submit_jobs()
         max_running_size = self.get_max_running_size()
@@ -353,19 +386,44 @@ class SlurmExecutor(ClusterExecutor):
             array_index_end = job_index_end - job_index_start
 
             job_array_line = ""
+            output_path = log_path
+            sharded_lines: list[str] = []
             if job_count is not None:
                 job_array_line = (
                     f"#SBATCH --array=0-{array_index_end}{slurm_max_running_size_str}"
                 )
+                if shard_size > 0:
+                    # Slurm can neither create the directory of the output file nor
+                    # compute the shard in a filename pattern, so the job script
+                    # redirects its output itself.
+                    first_task_number = shard_offset + job_index_start
+                    for shard_dir in get_shard_dirs_for_task_range(
+                        self.cfut_dir,
+                        start=first_task_number,
+                        stop=first_task_number + array_index_end + 1,
+                        shard_size=shard_size,
+                    ):
+                        self._ensure_shard_dir(shard_dir)
+                    output_path = os.devnull
+                    sharded_lines = [
+                        # The workers derive their task numbers from it.
+                        f"export {SHARD_OFFSET_ENV_VAR}={shard_offset}",
+                        *self._get_sharded_log_redirect_lines(
+                            shard_size, first_task_number
+                        ),
+                    ]
             script_lines = (
                 [
                     "#!/bin/sh",
-                    f"#SBATCH --output={log_path}",
+                    f"#SBATCH --output={output_path}",
                     f'#SBATCH --job-name "{job_name}"',
                     job_array_line,
                 ]
                 + job_resources_lines
                 + [
+                    # The workers locate the sharded files using the same shard size.
+                    f"export {SHARD_SIZE_ENV_VAR}={shard_size}",
+                    *sharded_lines,
                     *additional_setup_lines,
                     f"srun{srun_resource_args_str} --ntasks=1 {cmdline} {job_index_start}",
                 ]

@@ -359,6 +359,68 @@ def test_slurm_max_array_size() -> None:
         assert all(array_size <= expected_max_array_size for array_size in occurrences)
 
 
+def test_slurm_cfut_sharding(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfut_dir = "./test_cfut_sharding_dir"
+    if os.path.exists(cfut_dir):
+        shutil.rmtree(cfut_dir)
+    monkeypatch.setenv("CFUT_SHARD_SIZE", "1")
+    # Splits the tasks into several array jobs.
+    monkeypatch.setenv("SLURM_MAX_ARRAY_SIZE", "2")
+
+    executor = cluster_tools.get_executor(
+        "slurm",
+        debug=True,
+        cfut_dir=cfut_dir,
+        logging_config={"level": logging.INFO},
+    )
+    with executor:
+        futures = executor.map_to_futures(square, range(5))
+        assert [fut.result() for fut in futures] == [i**2 for i in range(5)]
+        # The tasks are numbered consecutively, one task per shard.
+        for task_number in range(5):
+            shard_dir = os.path.join(cfut_dir, f"shard{task_number:05d}")
+            assert any(name.startswith("cfut.in.") for name in os.listdir(shard_dir))
+        log_paths = [
+            executor.format_log_file_path(
+                cfut_dir,
+                # pyrefly: ignore[missing-attribute]
+                f"{fut.cluster_jobid}_{fut.cluster_jobindex}",
+                task_number=task_number,
+            )
+            for task_number, fut in enumerate(futures)
+        ]
+
+    # After the clean up, only the logs are left in their shards.
+    assert sorted(os.listdir(cfut_dir)) == [f"shard{i:05d}" for i in range(5)]
+    for task_number, log_path in enumerate(log_paths):
+        assert os.path.dirname(log_path) == os.path.join(
+            cfut_dir, f"shard{task_number:05d}"
+        )
+        with open(log_path) as file:
+            assert "Job computation completed" in file.read()
+
+
+def test_slurm_batching_cfut_sharding(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfut_dir = "./test_cfut_batching_sharding_dir"
+    if os.path.exists(cfut_dir):
+        shutil.rmtree(cfut_dir)
+    monkeypatch.setenv("CFUT_SHARD_SIZE", "1")
+
+    with cluster_tools.get_executor(
+        "slurm", debug=True, cfut_dir=cfut_dir
+    ) as slurm_executor:
+        executor = cluster_tools.BatchingExecutor(slurm_executor, batch_size=2)
+        futures = executor.map_to_futures(square, range(5))
+        assert [fut.result() for fut in futures] == [i**2 for i in range(5)]
+
+    # Each of the three batches is its own job with its own shard, in which its
+    # log is left after the clean up.
+    assert sorted(os.listdir(cfut_dir)) == [f"shard{i:05d}" for i in range(3)]
+    for shard_dir in os.listdir(cfut_dir):
+        (log_name,) = os.listdir(os.path.join(cfut_dir, shard_dir))
+        assert log_name.startswith("slurmpy.") and log_name.endswith(".log.stdout")
+
+
 @pytest.mark.skip(
     reason="This test takes more than a minute and is disabled by default. Execute it when modifying the RemoteTimeLimitException code."
 )
