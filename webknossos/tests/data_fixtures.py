@@ -46,6 +46,18 @@ def _extract_zip_preserving_symlinks(zip_file: ZipFile, dest_dir: str) -> None:
             zip_file.extract(info, dest_dir)
 
 
+def write_tiffs_with_different_shapes(path: UPath) -> UPath:
+    """Writes small 2D TIFFs of different shapes into `path`, like the
+    `tiff_with_different_shapes` sample archive, but ~100x smaller."""
+    from tifffile import imwrite
+
+    path.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(0)
+    for name, shape in (("1", (25, 25)), ("4", (61, 70)), ("5", (60, 69))):
+        imwrite(str(path / f"{name}.tif"), rng.integers(0, 255, shape, dtype="uint8"))
+    return path
+
+
 def download_wklibs_sample_archive(name: str) -> UPath:
     """Downloads `{name}.zip` from the wklibs-samples bucket and extracts it
     into CACHE_DIR, once ever (subsequent calls, including from later test

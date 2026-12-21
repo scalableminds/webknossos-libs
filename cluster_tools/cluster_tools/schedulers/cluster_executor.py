@@ -26,7 +26,10 @@ from cluster_tools._utils.cfut_options import (
     parse_cfut_options,
     resolve_output_key_getter,
 )
-from cluster_tools._utils.output_wait_thread import OutputWaitThread
+from cluster_tools._utils.output_wait_thread import (
+    POLLING_INTERVAL_SECONDS,
+    OutputWaitThread,
+)
 from cluster_tools._utils.reflection import (
     file_path_to_absolute_module,
     get_function_name,
@@ -43,7 +46,7 @@ _T = TypeVar("_T")
 _P = ParamSpec("_P")
 _S = TypeVar("_S")
 
-LOG_FILE_POLLING_INTERVAL_SECONDS = 2
+LOG_FILE_POLLING_INTERVAL_SECONDS = POLLING_INTERVAL_SECONDS
 MAX_LOG_FILE_POLLING_DURATION_SECONDS = 120
 
 

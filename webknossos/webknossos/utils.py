@@ -623,8 +623,18 @@ def set_s3fs_retry_settings(
 
     def custom_s3fs_error_handler(exception: Exception) -> bool:
         if isinstance(exception, ClientError):
-            # don't retry 404 errors
-            if "Not Found" in str(exception):
+            # Don't retry client errors that won't change, such as a missing
+            # bucket or key (404) or missing permissions (403).
+            status = exception.response.get("ResponseMetadata", {}).get(
+                "HTTPStatusCode"
+            )
+            code = exception.response.get("Error", {}).get("Code")
+            if "Not Found" in str(exception) or (
+                status is not None
+                and 400 <= status < 500
+                and status not in (408, 429)
+                and code != "RequestTimeout"
+            ):
                 return False
 
             # otherwise retry all other ClientErrors

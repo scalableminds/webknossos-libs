@@ -627,11 +627,19 @@ def test_default_access_mode_reflects_writes_immediately() -> None:
     assert layer.get_mag(2).access_mode == RemoteAccessMode.ZARR_STREAMING
 
 
-def test_changing_properties_on_remote_dataset() -> None:
+def upload_sample_copy(tmp_upath: UPath, name: str) -> str:
+    """Uploads a part of l4_sample, for tests that change a dataset on the server while
+    other tests read l4_sample. Returns the id of the uploaded dataset."""
+    return get_sample_dataset(tmp_upath).upload(new_dataset_name=name)._dataset_id
+
+
+def test_changing_properties_on_remote_dataset(tmp_upath: UPath) -> None:
     """Metadata writes work under the default ZARR_STREAMING access mode too, since
     self._properties is always api-sourced whenever possible, independently of which
     access mode is used to read image data."""
-    remote_dataset = RemoteDataset.open(dataset_id="59e9cfbdba632ac2ab8b23b5")
+    remote_dataset = RemoteDataset.open(
+        dataset_id=upload_sample_copy(tmp_upath, "test_changing_properties")
+    )
     assert remote_dataset.access_mode == RemoteAccessMode.ZARR_STREAMING
     remote_dataset.description = "This is a test description"
     assert remote_dataset.description == "This is a test description"
@@ -726,10 +734,14 @@ def test_remote_layer_coordinate_transformations(tmp_upath: UPath) -> None:
     )
 
 
-def test_changing_properties_on_remote_layer_with_zarr_streaming() -> None:
+def test_changing_properties_on_remote_layer_with_zarr_streaming(
+    tmp_upath: UPath,
+) -> None:
     """ZARR_STREAMING loads self._properties from the api data source too (just not the
     per-mag reads, see test_per_mag_access_mode), so metadata writes work here as well."""
-    remote_dataset = RemoteDataset.open(dataset_id="59e9cfbdba632ac2ab8b23b5")
+    remote_dataset = RemoteDataset.open(
+        dataset_id=upload_sample_copy(tmp_upath, "test_changing_layer_properties")
+    )
     assert remote_dataset.access_mode == RemoteAccessMode.ZARR_STREAMING
     layer = remote_dataset.get_layer("color")
     coordinate_transformations_before_change = layer.coordinate_transformations

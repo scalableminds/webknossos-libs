@@ -7,6 +7,7 @@ from moto.moto_server.werkzeug_app import (
     DomainDispatcherApplication,
     create_backend_app,
 )
+from s3fs import S3FileSystem
 from upath import UPath
 from waitress.server import create_server
 
@@ -60,7 +61,9 @@ def use_moto() -> Generator[None]:
     thread = threading.Thread(target=run_server, daemon=True)
     thread.start()
     try:
-        REMOTE_TESTOUTPUT_DIR.fs.mkdirs(TESTOUTPUT_BUCKET, exist_ok=True)
+        fs = REMOTE_TESTOUTPUT_DIR.fs
+        assert isinstance(fs, S3FileSystem)
+        fs.call_s3("create_bucket", Bucket=TESTOUTPUT_BUCKET)
         yield
     finally:
         server.close()

@@ -56,7 +56,8 @@ def pytest_generate_tests(metafunc: Any) -> None:
         executor_keys = get_executor_keys(with_pickling)
         metafunc.parametrize(
             "exc_with_pickling" if with_pickling else "exc",
-            executor_keys,
+            # Sorted: pytest-xdist needs the same order in every worker.
+            sorted(executor_keys),
             indirect=True,
         )
 
@@ -256,9 +257,6 @@ def test_unordered_sleep(exc: cluster_tools.Executor) -> None:
 
     with exc:
         durations = [5, 0]
-        # Slurm can be a bit slow to start up, so we need to increase the sleep time
-        if isinstance(exc, cluster_tools.SlurmExecutor):
-            durations = [20, 0]
         futures = [exc.submit(sleep, n) for n in durations]
         # For synchronous executors, the futures should be completed after submit returns.
         # .as_completed() would return them in reverse order in that case.
@@ -414,7 +412,7 @@ def transports_through_store(exc_key: str) -> bool:
     return exc_key in ("slurm", "pbs", "kubernetes")
 
 
-def assert_no_output_files(cfut_dir: str = ".cfut") -> None:
+def assert_no_output_files(cfut_dir: str = os.getenv("CFUT_DIR", ".cfut")) -> None:
     """A custom store must not leave output pickles behind, neither at the default
     file store location nor anywhere else the executor might write them."""
     assert not list(Path(cfut_dir).glob("cfut.out.*"))

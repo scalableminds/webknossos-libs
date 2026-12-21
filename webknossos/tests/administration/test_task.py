@@ -20,7 +20,8 @@ TEST_TASK_TYPE_NAME = "test_task_type"
 
 
 @pytest.fixture
-def setup_task_type_and_project() -> Iterator[None]:
+def setup_task_type_and_project(request: pytest.FixtureRequest) -> Iterator[None]:
+    request.getfixturevalue("one_task_test_at_a_time")
     team = wk.Team.get_list()[0]
     try:
         wk.TaskType.get_by_name(TEST_TASK_TYPE_NAME).delete()

@@ -101,6 +101,7 @@ def test_project_get_owner() -> None:
     assert owner.user_id == wk.User.get_current_user().user_id
 
 
+@pytest.mark.usefixtures("one_task_test_at_a_time")
 def test_project_get_tasks() -> None:
     """Test getting the task of a project."""
     teams = wk.Team.get_list()

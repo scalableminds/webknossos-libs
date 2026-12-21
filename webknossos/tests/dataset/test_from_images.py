@@ -2,7 +2,6 @@ import importlib
 import json
 import warnings
 from collections.abc import Iterator
-from shutil import copytree
 from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -19,6 +18,7 @@ from tests.constants import TESTDATA_DIR
 from tests.data_fixtures import (
     create_synthetic_multi_timepoint_ims,
     download_wklibs_sample_archive,
+    write_tiffs_with_different_shapes,
     write_zarr_v3_array,
 )
 from webknossos.dataset import (
@@ -551,12 +551,7 @@ def test_mrc_volume_stack_is_unsupported(tmp_upath: UPath) -> None:
 
 
 def test_no_slashes_in_layername(tmp_upath: UPath) -> None:
-    (input_path := tmp_upath / "tiff" / "subfolder" / "tifffiles").mkdir(parents=True)
-    copytree(
-        str(download_wklibs_sample_archive("tiff_with_different_shapes")),
-        str(input_path),
-        dirs_exist_ok=True,
-    )
+    write_tiffs_with_different_shapes(tmp_upath / "tiff" / "subfolder" / "tifffiles")
 
     for strategy in Dataset.ConversionLayerMapping:
         with SequentialExecutor() as executor:

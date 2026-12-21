@@ -27,6 +27,7 @@ dev = [
     "pyrefly ~=1.5.0",
     "pytest ~=8.3.3",
     "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.6.1",
     "ruff ~=0.15.0",
 ]
 
@@ -117,4 +118,5 @@ bad-override-param-name = "ignore"
 [tool.pytest.ini_options]
 markers = [
     "requires_modified_slurm_config: Requires a slurm.conf with MaxArraySize=2 and JobAcctGatherFrequency=1",
+    "slurm_serial: Counts the jobs in the Slurm queue or changes Slurm limits and must not run in parallel with other Slurm tests",
 ]

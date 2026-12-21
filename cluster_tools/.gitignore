@@ -127,3 +127,5 @@ dmypy.json
 # Other
 .idea
 .cfut
+.uv-python
+.cfut-gw*

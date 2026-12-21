@@ -59,17 +59,23 @@ jobs:
             docker logs "$name"
           done
       - name: Install UV dependencies
+        # /cluster_tools is shared by all containers, so one sync is enough when
+        # Python itself is installed there as well (and not in each container).
         # Without UV_PYTHON, the containers' uv installs the newest Python it knows.
         run: |
-          for name in "slurmctld" "c1" "c2"; do
-            docker exec -w /cluster_tools -e UV_PYTHON=${{ matrix.python-version }} "$name" bash -c "uv sync --frozen"
-          done
+          docker exec -w /cluster_tools -e UV_PYTHON_INSTALL_DIR=/cluster_tools/.uv-python -e UV_PYTHON=${{ matrix.python-version }} slurmctld bash -c "uv sync --frozen"
       - name: "Run Tests (test_all, test_slurm) without modified slurm.conf"
         run: |
           docker exec \
             -w /cluster_tools/tests \
             -e PYTEST_EXECUTORS=slurm \
-            slurmctld bash -c "uv run --frozen python -m pytest -sv test_all.py test_slurm.py -m 'not requires_modified_slurm_config'"
+            slurmctld bash -c "uv run --frozen python -m pytest -v -n 4 test_all.py test_slurm.py -m 'not requires_modified_slurm_config and not slurm_serial'"
+      - name: "Run Tests (test_slurm) that count the jobs in the queue"
+        run: |
+          docker exec \
+            -w /cluster_tools/tests \
+            -e PYTEST_EXECUTORS=slurm \
+            slurmctld bash -c "uv run --frozen python -m pytest -sv test_all.py test_slurm.py -m 'not requires_modified_slurm_config and slurm_serial'"
       - name: "Run Tests (test_deref_main)"
         run: |
           docker exec \
@@ -127,8 +133,10 @@ jobs:
       - name: Run multiprocessing tests
         run: |
           cd tests
-          PYTEST_EXECUTORS=multiprocessing,sequential,multiprocessing_with_pickling,sequential_with_pickling \
-            uv run --frozen python -m pytest -sv test_all.py test_multiprocessing.py
+          export PYTEST_EXECUTORS=multiprocessing,sequential,multiprocessing_with_pickling,sequential_with_pickling
+          uv run --frozen python -m pytest -v -n 4 test_all.py
+          # Forks in the test, which pytest-xdist's threads make unsafe.
+          uv run --frozen python -m pytest -sv test_multiprocessing.py
       - name: Run batching tests
         run: |
           cd tests
@@ -182,7 +190,9 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.14", "3.13", "3.12", "3.11"]
-        group: [1, 2, 3]
+        # The tests that need a local webknossos (marked skip_on_windows) run in their own
+        # group, which starts it; the other groups don't.
+        group: [webknossos, 1, 2]
       fail-fast: false
     defaults:
       run:
@@ -221,6 +231,7 @@ jobs:
           cat ${UV_PYTHON_INSTALL_DIR}/cpython-${{ matrix.python-version }}.*-linux-x86_64-gnu/lib/python${{ matrix.python-version }}/multiprocessing/popen_fork.py
 
       - name: Restore test data
+        if: ${{ matrix.group == 'webknossos' }}
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/webknossos-libs-test/l4_sample.zip
@@ -231,9 +242,12 @@ jobs:
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
           WK_TEST_DATA_CACHE_DIR: ~/.cache/webknossos-libs-test
-        run:
-          uv run test.py --splits 3 --group ${{ matrix.group }} --splitting-algorithm
-          least_duration
+        run: |
+          if [ "${{ matrix.group }}" = webknossos ]; then
+            uv run test.py -m skip_on_windows
+          else
+            uv run test.py --no-webknossos -m "not skip_on_windows" --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration --durations-path .test_durations_linux
+          fi
 
       - name: Check if git is dirty
         run: ../_tooling/check_clean.sh
@@ -255,6 +269,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        # Windows writes the files of a checkout slowly, so only what the tests need is checked out.
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            webknossos
+            cluster_tools
+            _tooling
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.0
@@ -266,27 +287,45 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
+      - name: Turn off Windows Defender real-time scanning
+        # It scans every file the tests write. The runner is thrown away after the job.
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled
+
+      - name: Restore sample archives
+        # The tests download sample archives from static.webknossos.org. Each group
+        # caches the ones it downloads, so that the tests don't depend on that server.
+        # Bump the version when tests need new samples.
+        id: samples
+        uses: actions/cache/restore@v6
+        with:
+          path: webknossos/.cache/wklibs-samples
+          key: wklibs-samples-v1-${{ runner.os }}-group${{ matrix.group }}
+
       - name: Python tests
         timeout-minutes: 30
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
           MULTIPROCESSING_DEFAULT_START_METHOD: spawn
+        # The groups are split by the test durations on Windows, which differ a lot from those on Linux.
         run:
           uv run test.py --splits 3 --group ${{ matrix.group }} --splitting-algorithm
-          least_duration
+          least_duration --durations-path .test_durations_windows
+
+      - name: Save sample archives
+        # One job per group writes the cache, only on master: saving takes ~17 s on Windows.
+        if: ${{ success() && steps.samples.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master' }}
+        uses: actions/cache/save@v6
+        with:
+          path: webknossos/.cache/wklibs-samples
+          key: ${{ steps.samples.outputs.cache-primary-key }}
 
   docs:
-    needs:
-      - cluster_tools_slurm
-      - cluster_tools_other
-      - webknossos_linux
-      - webknossos_windows
+    # Doesn't wait for the tests: on master and for tags, it publishes the docs even if they fail.
     runs-on: ubuntu-latest
-    if: |
-      always() &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') &&
-      !github.event.pull_request.head.repo.fork
+    if: ${{ !github.event.pull_request.head.repo.fork }}
 
     steps:
       - uses: actions/checkout@v7

@@ -1,12 +1,17 @@
 import logging
+import os
 import threading
-import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from cluster_tools.output_store import OutputStore
     from cluster_tools.schedulers.cluster_executor import ClusterExecutor
+
+
+# How often the cluster executors poll for job results and logs. Tests on a local
+# Slurm cluster set a short interval.
+POLLING_INTERVAL_SECONDS = float(os.getenv("CFUT_POLLING_INTERVAL", "2"))
 
 
 class OutputWaitThread(threading.Thread):
@@ -20,7 +25,7 @@ class OutputWaitThread(threading.Thread):
         self,
         callback: Callable[[str, bool], None],
         executor: "ClusterExecutor",
-        interval: int = 2,
+        interval: float = POLLING_INTERVAL_SECONDS,
     ):
         """The callable ``callback`` will be invoked with the value
         associated with each key that is written.
@@ -33,12 +38,16 @@ class OutputWaitThread(threading.Thread):
         self.retryMap: dict[str, int] = {}
         self.lock = threading.Lock()
         self.shutdown = False
+        # Set by stop(), so that the thread wakes up immediately instead of
+        # finishing its current sleep interval.
+        self._stop_event = threading.Event()
         self.executor = executor
 
     def stop(self) -> None:
         """Stop the thread soon."""
         with self.lock:
             self.shutdown = True
+        self._stop_event.set()
 
     def waitFor(self, key: str, value: str) -> None:
         """Adds a new output key (and its associated callback value) to
@@ -124,4 +133,4 @@ class OutputWaitThread(threading.Thread):
                                 handle_completed_job(job_id, key, True)
                             elif status == "ignore":
                                 pass
-            time.sleep(self.interval)
+            self._stop_event.wait(self.interval)

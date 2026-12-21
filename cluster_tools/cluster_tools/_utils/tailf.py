@@ -25,7 +25,7 @@ class Tail:
         self.callback = callback
         self.is_cancelled = False
 
-    def follow(self, seconds: int = 1) -> None:
+    def follow(self, seconds: float = 1) -> None:
         """Do a tail follow. If a callback function is registered it is called with every new line.
         Else printed to standard out.
 

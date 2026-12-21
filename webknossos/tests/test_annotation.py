@@ -1,6 +1,7 @@
 import io
 import sys
 import tempfile
+from pathlib import Path
 from typing import Literal
 
 import numpy as np
@@ -162,14 +163,18 @@ def test_annotation_from_file_with_multi_volume() -> None:
 
 
 @pytest.mark.skip_on_windows
-def test_dataset_access_via_annotation() -> None:
+def test_dataset_access_via_annotation(tmp_path: Path) -> None:
     # This is a regression test for a bug occurring when the dataset name was changed
     # while it was referenced in an annotation.
 
-    # load a remote dataset
-    remote_ds = wk.RemoteDataset.open(
-        "http://localhost:9000/datasets/Organization_X/l4_sample"
+    # upload a dataset of its own, because other tests use l4_sample at the same time
+    source_ds = wk.Dataset(tmp_path / "ds", voxel_size=(11.24, 11.24, 25))
+    source_ds.add_layer("color", wk.COLOR_CATEGORY).add_mag(1).write(
+        absolute_offset=(0, 0, 0),
+        data=np.zeros((16, 16, 16), dtype=np.uint8),
+        allow_resize=True,
     )
+    remote_ds = source_ds.upload(new_dataset_name="test_dataset_access_via_annotation")
 
     # upload an annotation with a reference to a remote dataset
     annotation_from_file = wk.Annotation.load(
@@ -185,9 +190,6 @@ def test_dataset_access_via_annotation() -> None:
 
     # check if the annotations dataset can be accessed
     wk.Annotation.open_as_remote_dataset(url)
-
-    # change the name of the remote dataset back to the original name
-    remote_ds.name = "l4_sample"
 
 
 @pytest.mark.skip_on_windows

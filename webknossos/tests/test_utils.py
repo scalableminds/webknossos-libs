@@ -563,3 +563,33 @@ def test_http_upath_drops_token_on_cross_origin_redirect() -> None:
             s.server_close()
         for thread in threads:
             thread.join()
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "retried"),
+    [
+        (404, "NoSuchBucket", False),
+        (403, "AccessDenied", False),
+        (400, "RequestTimeout", True),
+        (408, "RequestTimeout", True),
+        (429, "SlowDown", True),
+        (503, "ServiceUnavailable", True),
+    ],
+)
+def test_s3fs_retries_only_transient_client_errors(
+    status: int, code: str, retried: bool
+) -> None:
+    import s3fs
+    from botocore.exceptions import ClientError
+
+    from webknossos.utils import set_s3fs_retry_settings
+
+    with patch.object(s3fs, "set_custom_error_handler") as set_handler:
+        set_s3fs_retry_settings()
+    handler = set_handler.call_args.args[0]
+    response: Any = {
+        "Error": {"Code": code},
+        "ResponseMetadata": {"HTTPStatusCode": status},
+    }
+    error = ClientError(response, "GetObject")
+    assert handler(error) is retried

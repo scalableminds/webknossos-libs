@@ -144,10 +144,11 @@ Alternatively, a `docker compose` setup is started automatically for the tests, 
 [`pytest-xdist`](https://pytest-xdist.readthedocs.io); pass `-n0` to run them in
 one process, e.g. when debugging a single test.
 
-`uv run test.py --store-durations -n0` updates the durations for
-[`pytest-split`](https://jerry-git.github.io/pytest-split),
-which is used in the CI to split the tests for different runners. The nightly
-build uploads a fresh `.test_durations` as an artifact.
+`uv run test.py --store-durations --durations-path .test_durations_linux -n0`
+updates the durations for [`pytest-split`](https://jerry-git.github.io/pytest-split),
+which is used in the CI to split the tests for different runners. The Windows
+jobs use `.test_durations_windows`, because the tests take very different times
+there. The nightly build uploads fresh versions of both files as artifacts.
 
 
 #### `cluster_tools` package

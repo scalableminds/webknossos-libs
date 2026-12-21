@@ -81,6 +81,7 @@ def test_slurm_cfut_dir() -> None:
     assert len(os.listdir(cfut_dir)) == 1  # only the log file should still exist
 
 
+@pytest.mark.slurm_serial
 def test_slurm_max_submit_user() -> None:
     max_submit_jobs = 6
 
@@ -113,6 +114,7 @@ def test_slurm_max_submit_user() -> None:
             assert reset_max_submit_jobs == original_max_submit_jobs
 
 
+@pytest.mark.slurm_serial
 def test_slurm_max_submit_user_env() -> None:
     max_submit_jobs = 4
 
@@ -141,6 +143,7 @@ def test_slurm_max_submit_user_env() -> None:
         assert reset_max_submit_jobs == original_max_submit_jobs
 
 
+@pytest.mark.slurm_serial
 def test_slurm_deferred_submit() -> None:
     max_submit_jobs = 1
 
@@ -166,6 +169,16 @@ def test_slurm_deferred_submit() -> None:
         call("echo y | sacctmgr modify qos normal set MaxSubmitJobs=-1")
 
 
+def wait_until_queue_is_empty(
+    executor: cluster_tools.SlurmExecutor, timeout: float = 10
+) -> None:
+    # Finished jobs can take a moment to leave the queue (e.g., while they are
+    # COMPLETING), even though their results were already received.
+    deadline = time.time() + timeout
+    while executor.get_number_of_submitted_jobs() > 0 and time.time() < deadline:
+        time.sleep(0.1)
+
+
 def wait_until_first_job_was_submitted(
     executor: cluster_tools.SlurmExecutor, state: str | None = None
 ) -> None:
@@ -175,6 +188,7 @@ def wait_until_first_job_was_submitted(
         time.sleep(0.1)
 
 
+@pytest.mark.slurm_serial
 @pytest.mark.timeout(30)
 def test_slurm_deferred_submit_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
     # Test that the SlurmExecutor stops scheduling jobs in a separate thread
@@ -216,6 +230,7 @@ def test_slurm_deferred_submit_shutdown(monkeypatch: pytest.MonkeyPatch) -> None
         call("echo y | sacctmgr modify qos normal set MaxSubmitJobs=-1")
 
 
+@pytest.mark.slurm_serial
 @pytest.mark.timeout(30)
 def test_slurm_job_canceling_on_shutdown(
     monkeypatch: pytest.MonkeyPatch,
@@ -254,6 +269,7 @@ def test_slurm_job_canceling_on_shutdown(
     assert job_cancellation_duration < 5
 
 
+@pytest.mark.slurm_serial
 @pytest.mark.timeout(30)
 def test_slurm_signal_handling(
     monkeypatch: pytest.MonkeyPatch,
@@ -275,6 +291,7 @@ def test_slurm_signal_handling(
     cluster_tools.SlurmExecutor._installed_signal_handler = False
 
     with cluster_tools.get_executor("slurm", debug=True) as executor1:
+        wait_until_queue_is_empty(executor1)
         assert executor1.get_number_of_submitted_jobs() == 0
         assert len(cluster_tools.SlurmExecutor._shutdown_hooks) == 1
 
@@ -287,6 +304,7 @@ def test_slurm_signal_handling(
     gc.collect()
 
     with cluster_tools.get_executor("slurm", debug=True) as executor2:
+        wait_until_queue_is_empty(executor2)
         assert executor2.get_number_of_submitted_jobs() == 0
         assert len(cluster_tools.SlurmExecutor._shutdown_hooks) == 1
 
@@ -320,10 +338,12 @@ def test_slurm_signal_handling(
     )
 
 
+@pytest.mark.slurm_serial
 def test_slurm_number_of_submitted_jobs() -> None:
     number_of_jobs = 6
     executor = cluster_tools.get_executor("slurm", debug=True)
 
+    wait_until_queue_is_empty(executor)
     assert executor.get_number_of_submitted_jobs() == 0
 
     with executor:
@@ -334,7 +354,7 @@ def test_slurm_number_of_submitted_jobs() -> None:
         assert executor.get_number_of_submitted_jobs() == number_of_jobs
 
         concurrent.futures.wait(futures)
-        time.sleep(3)
+        wait_until_queue_is_empty(executor)
         assert executor.get_number_of_submitted_jobs() == 0
 
 
@@ -452,8 +472,11 @@ def test_pickled_logging() -> None:
             fut = executor.submit(log, test_output_str)
             fut.result()
 
-            # pyrefly: ignore[missing-attribute]
-            output = f".cfut/slurmpy.{fut.cluster_jobid}.log.stdout"
+            output = executor.format_log_file_path(
+                executor.cfut_dir,
+                # pyrefly: ignore[missing-attribute]
+                fut.cluster_jobid,
+            )
 
             with open(output) as file:
                 return file.read()

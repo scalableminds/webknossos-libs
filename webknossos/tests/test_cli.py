@@ -4,8 +4,9 @@ import json
 import os
 import random
 import subprocess
+import sys
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from math import ceil
 from tempfile import TemporaryDirectory
 from typing import Literal
@@ -14,7 +15,7 @@ from uuid import uuid4
 import numpy as np
 import pytest
 import tensorstore as ts
-from cluster_tools import SequentialExecutor
+from cluster_tools import SequentialExecutor, get_executor
 from PIL import Image
 from typer.testing import CliRunner
 from upath import UPath
@@ -26,8 +27,11 @@ from tests.constants import (
     S3_ROOT_USER,
     TESTDATA_DIR,
 )
-from tests.data_fixtures import download_wklibs_sample_archive
+from tests.data_fixtures import (
+    write_tiffs_with_different_shapes,
+)
 from webknossos import BoundingBox, DataFormat, Dataset, Mag, NDBoundingBox, Vec3Int
+from webknossos.cli import _utils as cli_utils
 from webknossos.cli.convert_raw import convert_raw
 from webknossos.cli.export_as_tiff import _apply_mapping, _make_tiff_name
 from webknossos.cli.main import app
@@ -58,6 +62,40 @@ def tmp_cwd() -> Generator[None]:
 pytestmark = pytest.mark.usefixtures("moto_server")
 
 
+@pytest.fixture(autouse=True)
+def cli_runs_jobs_in_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runs the multiprocessing jobs of in-process CLI commands sequentially, but pickled.
+
+    Otherwise every command starts a pool of cpu_count() processes, which each
+    import webknossos first. The commands of the subprocess tests still start
+    their own pool.
+    """
+    original = cli_utils.get_executor_for_args
+
+    def get_executor_for_args(
+        *,
+        jobs: int | None,
+        distribution_strategy: cli_utils.DistributionStrategy,
+        job_resources: dict | None,
+    ) -> AbstractContextManager:
+        if (
+            distribution_strategy == cli_utils.DistributionStrategy.MULTIPROCESSING
+            and job_resources is None
+        ):
+            return get_executor("sequential_with_pickling")
+        return original(
+            jobs=jobs,
+            distribution_strategy=distribution_strategy,
+            job_resources=job_resources,
+        )
+
+    for name, module in list(sys.modules.items()):
+        if name.startswith("webknossos.cli.") and hasattr(
+            module, "get_executor_for_args"
+        ):
+            monkeypatch.setattr(module, "get_executor_for_args", get_executor_for_args)
+
+
 def check_call(*args: str | int | UPath) -> None:
     try:
         subprocess.check_call([str(a) for a in args])
@@ -85,6 +123,12 @@ def _tiff_cubing(out_path: UPath, data_format: DataFormat) -> None:
 
     assert (out_path / "tiff").exists()
     assert (out_path / "tiff" / "1").exists()
+
+
+def test_tiff_cubing(tmp_upath: UPath) -> None:
+    """Runs the installed CLI in a subprocess, which starts its own process pool."""
+    _tiff_cubing(tmp_upath / "tiff_cubing", DataFormat.Zarr3)
+    assert (tmp_upath / "tiff_cubing" / "tiff" / "1" / "zarr.json").exists()
 
 
 def test_tiff_cubing_zarr_s3(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -310,7 +354,9 @@ def test_convert_with_all_params() -> None:
     """Tests the functionality of convert subcommand."""
 
     with tmp_cwd():
-        origin_path = download_wklibs_sample_archive("tiff_with_different_shapes")
+        origin_path = write_tiffs_with_different_shapes(
+            UPath("tiff_with_different_shapes")
+        )
         wkw_path = UPath(f"wk_from_{origin_path.name}")
         with pytest.warns(UserWarning, match="Some images are larger than expected,"):
             result = runner.invoke(

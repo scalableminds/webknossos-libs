@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from cluster_tools import Executor, get_executor
+from hypothesis import settings
 from hypothesis import strategies as st
 from upath import UPath
 
@@ -19,6 +20,11 @@ from webknossos.geometry import Vec3Int
 from webknossos.utils import rmtree
 
 from .constants import TESTOUTPUT_DIR, use_moto
+
+# The test processes share the cores, so an example can take longer than Hypothesis'
+# default deadline of 200 ms, which it reports as a flaky test.
+settings.register_profile("webknossos", deadline=None)
+settings.load_profile("webknossos")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -63,6 +69,19 @@ def small_from_images_shards(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         image_conversion, "DEFAULT_CHUNKS_PER_SHARD_FROM_IMAGES", Vec3Int(16, 16, 1)
     )
+
+
+@pytest.fixture()
+def one_task_test_at_a_time(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """The tests that create tasks run one at a time across the xdist workers: listing
+    the tasks fails while another test deletes its task type."""
+    import fcntl  # Unix only, like the tests against a local webknossos.
+
+    # Shared by all xdist workers of the session.
+    lock_path = tmp_path_factory.getbasetemp().parent / "webknossos_tasks.lock"
+    with lock_path.open("w") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        yield
 
 
 @pytest.fixture()

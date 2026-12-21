@@ -11,6 +11,9 @@ services:
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
+      # Check every second while starting, so that dependent containers start sooner.
+      start_period: 60s
+      start_interval: 1s
       timeout: 5s
       retries: 5
     volumes:
@@ -33,6 +36,9 @@ services:
     healthcheck:
       test: ["CMD", "bash", "-c", "</dev/tcp/localhost/6819"]
       interval: 5s
+      # Check every second while starting, so that dependent containers start sooner.
+      start_period: 60s
+      start_interval: 1s
       timeout: 5s
       retries: 5
     depends_on:
@@ -60,6 +66,9 @@ services:
     healthcheck:
       test: ["CMD", "bash", "-c", "true"]
       interval: 5s
+      # Check every second while starting, so that dependent containers start sooner.
+      start_period: 60s
+      start_interval: 1s
       timeout: 5s
       retries: 5
     depends_on:

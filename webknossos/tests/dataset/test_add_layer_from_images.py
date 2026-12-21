@@ -1172,8 +1172,9 @@ def test_compare_nd_tifffile(tmp_upath: UPath) -> None:
             category="color",
             topleft=(2, 0, 100, 100, 55),
             data_format="zarr3",
-            chunk_shape=(8, 8, 8),
-            shard_shape=(64, 64, 64),
+            # Few large shards: each batch of slices rewrites every shard it touches.
+            chunk_shape=(32, 32, 32),
+            shard_shape=(128, 128, 128),
             executor=executor,
         )
     assert layer.bounding_box.axes == TCXYZ_AXES

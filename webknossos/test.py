@@ -23,7 +23,6 @@ WK_TOKEN = "1b88db86331a38c21a0b235794b9e459856490d70408bcffb767f64ade0f83d2bdb4
 WK_URL = "http://localhost:9000"
 WK_API_VERSION = 14
 IS_WINDOWS = sys.platform == "win32"
-PROXAY_VERSION = "1.9.0"
 L4_SAMPLE_URL = "https://static.webknossos.org/data/zarr_v3/l4_sample.zip"
 
 
@@ -97,8 +96,20 @@ def start_wk_via_docker(wk_docker_dir: Path, wk_docker_tag: str) -> None:
         flush=True,
     )
 
+    # All images at once: pulled one after another by the `run` and `up` below, they
+    # took ~30 s instead of ~12 s in CI.
     subprocess.check_call(
-        ["docker", "compose", "pull", "webknossos"], cwd=wk_docker_dir
+        [
+            "docker",
+            "compose",
+            "pull",
+            "--quiet",
+            "webknossos",
+            "postgres",
+            "fossildb",
+            "redis",
+        ],
+        cwd=wk_docker_dir,
     )
 
     # Create the binaryData directory and download the l4_sample dataset
@@ -182,7 +193,9 @@ def local_test_wk() -> Generator[None]:
     try:
         if not is_wk_healthy():
             start_wk_via_docker(wk_docker_dir, wk_docker_tag)
-            tear_down_wk = True
+            # The CI runner is discarded after the job, and stopping webknossos waits
+            # ~10 s for the JVM.
+            tear_down_wk = os.environ.get("CI") != "true"
         else:
             print(
                 f"Using the already running webknossos at {WK_URL}. Make sure l4_sample exists and is set to public first!",
@@ -253,17 +266,21 @@ def main(args: list[str]) -> None:
         "-vv",
     ]
 
-    # Run in parallel unless the caller picked their own worker count. Only half
-    # the cores, because each test may still spawn a process pool of its own and
-    # the storage backends use threads; oversubscribing is much slower than
-    # running serially. Work is very unevenly distributed across the suite, so
-    # worksteal matters more than the worker count. Not in `addopts`, so a bare
-    # `pytest` stays in-process.
+    # Run in parallel unless the caller picked their own worker count, with one
+    # worker per core: the tests share a single small process pool, so the
+    # workers don't oversubscribe the cores (8 workers on 8 cores are about 30%
+    # faster than 4). Work is very unevenly distributed across the suite, so
+    # worksteal matters. Not in `addopts`, so a bare `pytest` stays in-process.
     if not any(a.startswith(("-n", "--numprocesses")) for a in args):
-        workers = max(2, min(4, (os.cpu_count() or 4) // 2))
+        workers = max(2, os.cpu_count() or 4)
         pytest_cmd += ["-n", str(workers), "--dist", "worksteal"]
 
-    if IS_WINDOWS:
+    # --no-webknossos: don't start the local webknossos, for runs without the tests that
+    # need it (these are marked skip_on_windows, because Windows can't run it).
+    no_webknossos = "--no-webknossos" in args
+    args = [a for a in args if a != "--no-webknossos"]
+
+    if IS_WINDOWS or no_webknossos:
         run_pytest(pytest_cmd + args)
     else:
         with local_test_wk():

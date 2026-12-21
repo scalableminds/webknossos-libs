@@ -241,13 +241,23 @@ def downsample_test_helper(
     target_path = tmp_upath / "WT1_wkw"
 
     source_ds = Dataset.open(source_path)
-    target_ds = source_ds.copy_dataset(
-        target_path, chunk_shape=chunk_shape, shard_shape=chunk_shape * 16
+    source_layer = source_ds.get_layer("color")
+    target_ds = Dataset(target_path, voxel_size=source_ds.voxel_size)
+    target_layer = target_ds.add_layer(
+        "color", COLOR_CATEGORY, dtype=source_layer.dtype
     )
-
-    target_layer = target_ds.get_layer("color")
-    mag1 = target_layer.get_mag("1")
-    target_layer.delete_mag("2-2-1")  # This is not needed for this test
+    mag1 = target_layer.add_mag(
+        "1", chunk_shape=chunk_shape, shard_shape=chunk_shape * 16
+    )
+    # Only the region that is downsampled below is copied.
+    copy_offset, copy_size = (4096, 4096, 0), (504, 504, 512)
+    mag1.write(
+        absolute_offset=copy_offset,
+        data=source_layer.get_mag("1").read(
+            absolute_offset=copy_offset, size=copy_size
+        ),
+        allow_resize=True,
+    )
 
     # The bounding box has to be set here explicitly because the downsampled data is written to a different dataset.
     target_layer.bounding_box = source_ds.get_layer("color").bounding_box
