@@ -237,6 +237,16 @@ jobs:
           path: ~/.cache/webknossos-libs-test/l4_sample.zip
           key: l4-sample-zarr-v3-v2
 
+      - name: Restore sample archives
+        # The tests download sample archives from static.webknossos.org. Each group
+        # caches the ones it downloads, so that the tests don't depend on that server.
+        # Bump the version when tests need new samples.
+        id: samples
+        uses: actions/cache/restore@v6
+        with:
+          path: webknossos/.cache/wklibs-samples
+          key: wklibs-samples-v1-${{ runner.os }}-group${{ matrix.group }}
+
       - name: Python tests
         timeout-minutes: 30
         env:
@@ -248,6 +258,14 @@ jobs:
           else
             uv run test.py --no-webknossos -m "not skip_on_windows" --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration --durations-path .test_durations_linux
           fi
+
+      - name: Save sample archives
+        # One job per group writes the cache.
+        if: ${{ success() && steps.samples.outputs.cache-hit != 'true' && matrix.python-version == '3.11' }}
+        uses: actions/cache/save@v6
+        with:
+          path: webknossos/.cache/wklibs-samples
+          key: ${{ steps.samples.outputs.cache-primary-key }}
 
       - name: Check if git is dirty
         run: ../_tooling/check_clean.sh
