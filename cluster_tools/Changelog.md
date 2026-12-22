@@ -9,6 +9,16 @@ in the _Changed_ sections.
 
 Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
+## [5.4.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.4.0) - 2026-12-22
+[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.2...v5.4.0)
+
+### Added
+- The interval in which cluster executors poll for job results and logs can be set with the `CFUT_POLLING_INTERVAL` environment variable (seconds, default 2). [f18bc78](https://github.com/scalableminds/webknossos-libs/commit/f18bc78682884e07dc2a98bea0148b48fe613719) ([mono#223](https://github.com/scalableminds/mono/pull/223))
+
+### Changed
+- Shutting down a cluster executor (e.g. Slurm) no longer waits up to 2 s for the thread that polls for job results. [f18bc78](https://github.com/scalableminds/webknossos-libs/commit/f18bc78682884e07dc2a98bea0148b48fe613719) ([mono#223](https://github.com/scalableminds/mono/pull/223))
+
+
 ## [5.3.2](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.2) - 2026-12-11
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.1...v5.3.2)
 

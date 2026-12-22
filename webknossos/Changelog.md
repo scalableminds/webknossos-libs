@@ -12,6 +12,14 @@ in the _Changed_ sections.
 
 Changes that are not released yet are in the `unreleased_changes` folder next to this file, one file per pull request.
 
+## [5.4.0](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.4.0) - 2026-12-22
+[Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.2...v5.4.0)
+
+### Fixed
+- After `webknossos.cli` was imported, S3 requests that failed with a client error, such as a missing bucket or key (HTTP 4xx), were retried 10 times, which took about 29 s. Now only throttling (429), request timeouts (408), server errors and connection errors are retried. [f18bc78](https://github.com/scalableminds/webknossos-libs/commit/f18bc78682884e07dc2a98bea0148b48fe613719) ([mono#223](https://github.com/scalableminds/mono/pull/223))
+- `RemoteDataset.open(annotation_id_or_url=...)` now opens the dataset on the server of the annotation URL instead of the current context's server. If the URL contains a sharing token, it is used to access the dataset, so links to public annotations of private datasets work. [cd0bfab](https://github.com/scalableminds/webknossos-libs/commit/cd0bfab9789ad08ad45cac1ae5b70857802cbef9) ([mono#292](https://github.com/scalableminds/mono/pull/292))
+
+
 ## [5.3.2](https://github.com/scalableminds/webknossos-libs/releases/tag/v5.3.2) - 2026-12-11
 [Commits](https://github.com/scalableminds/webknossos-libs/compare/v5.3.1...v5.3.2)
 
